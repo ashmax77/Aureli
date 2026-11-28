@@ -259,7 +259,7 @@ For transaction creation, `clientRequestId` is scoped to the authenticated user 
 
 ### Step 1: Download from Google Drive
 The `app-release.apk` is hosted on Google Drive. Anyone with the link can download it.
-1. Open the [download link](https://drive.google.com/uc?export=download&id=1P8jBJ0gQkR4qxGxeqK9rkc2BiZUhQCg5) on your Android phone.
+1. Open the [download link](https://drive.google.com/drive/folders/1OTwGT3gSSXr88C7w3BFZ7BmCxCS5ybGS) on your Android phone.
 2. Tap on the `app-release.apk` file to download it to your device.
 
 ---
