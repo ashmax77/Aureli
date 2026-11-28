@@ -8,7 +8,7 @@
 
 **Aureli** is an intelligent, full-stack personal finance and wealth management platform designed to help users take disciplined control of their money. Rather than merely recording past expenses, Aureli introduces proactive financial intelligence: **automated & customizable savings reservations**, **spendable liquid allowance tracking**, **scheduled bill reminders with 1-tap payments**, and **dynamic category budget enforcement**, **debt & receivables tracking**, and **lifetime financial milestones**.
 
-The system features a **Flutter 3 mobile application** offering both a dark glassmorphic aesthetic (default) and a crisp modern light theme, powered by a **Spring Boot 4 (Java 21) REST backend** hosted 24/7 on **Render**, backed by a **Supabase PostgreSQL** database, and integrated with **Firebase Cloud Messaging (FCM)** for automated notifications.
+The system features a **Flutter 3 mobile application** with a **System, Light, and Dark** theme (System is the default), a shared type scale, and ledger-style amounts, powered by a **Spring Boot 4 (Java 21) REST backend** hosted 24/7 on **Render**, backed by a **Supabase PostgreSQL** database, and integrated with **Firebase Cloud Messaging (FCM)** so every signed-in phone receives alerts.
 
 ---
 
@@ -20,10 +20,11 @@ The system features a **Flutter 3 mobile application** offering both a dark glas
 * **Locked & Protected Wealth**: Reserved savings are mathematically segregated from discretionary funds—expense transactions cannot eat into this allocation.
 * **Cumulative Savings Vault**: Prominently displayed on the Home dashboard to track your growing wealth over time.
 
-### 🌓 Dual Themes: Dark Glassmorphic & Clean Light Mode
-* **Dark Theme (Default)**: Deep midnight obsidian tones paired with frosted-glass surfaces, neon-emerald accents, and smooth gradient highlights.
-* **Light Theme**: A crisp, high-contrast white aesthetic with subtle card elevations and clear readability for bright daylight environments.
-* **Instant Switching**: Toggle seamlessly between dark and light modes at any time in Profile Settings with persistent local state.
+### 🌓 System, Light, and Dark
+* **System (default)**: Follows the phone’s appearance. Light and Dark can be chosen from Profile, and the choice is remembered on the device.
+* **Light**: A cool grey canvas, white panels, and deep ink, with the same green for primary actions.
+* **Dark**: A midnight canvas. Lists, charts, and figures sit on solid panels; glass is reserved for sheets and overlays.
+* **One design language on every screen**: Manrope, sentence-case labels, and signed ledger amounts. The home spending figure is tinted by budget state (on plan, nearing the limit, or over it). The same treatment covers transactions, budgets, analytics, debts, scheduled payments, profile dialogs, notifications, the guided tour, and the card shown when a push arrives while the app is open.
 
 ### 🛡️ Spendable Liquid Allowance & Budget Enforcement
 * **Net Spendable Allowance Calculation**: Instantly computes actual spendable money using the formula:
@@ -41,7 +42,7 @@ The system features a **Flutter 3 mobile application** offering both a dark glas
 * Guides first-time users through configuring their monthly income, setting an initial savings preference, and strategically distributing remaining spendable funds across essential budget categories.
 
 ### ⏰ Scheduled Bills & Smart Reminder Engine
-* **Recurring & One-Time Bills**: Manage commitments across `Weekly`, `Monthly`, and `Yearly` cycles with relative due badges (`Due Today`, `Due in 2 days`, `Overdue`).
+* **Recurring & One-Time Bills**: Manage commitments as one-time, weekly, monthly, or yearly, with relative due badges (`Due today`, `Due in 2 days`, `Overdue`).
 * **1-Tap "Pay Now" Execution**: Instantly records the payment in the transaction ledger and automatically rolls recurring bills forward to their next due date.
 * **Automated Cron Alerts**: Spring Boot background workers scan pending commitments daily (08:00) to dispatch Firebase Cloud Messaging (FCM) push notifications and persistent in-app notifications.
 
@@ -59,11 +60,12 @@ The system features a **Flutter 3 mobile application** offering both a dark glas
 * **At-a-Glance Intelligence**: Displays current month expenses, total income, net cash flow, and month-over-month trend pills.
 * **Dashboard Summary**: A single aggregated endpoint feeds the dashboard, including cash, card, and bank transfer expense breakdowns.
 * **Savings Goal**: Track progress toward a personal savings goal directly from the dashboard.
-* **Interactive Charts**: Category spend breakdowns, multi-month spending trends, and a weekly expense trend chart powered by `fl_chart`.
-* **Global Quick-Action FAB**: One-tap access to log expenses, record income, or schedule bills from any tab.
+* **Interactive Charts**: A monthly or weekly view, a category donut, budget-versus-actual progress, and multi-month trends, drawn with `fl_chart`.
+* **Global Quick-Action FAB**: One-tap access to log expenses, record income, schedule a payment, create a category, or open loans and debts from any tab.
 
 ### 💳 Transaction Management
 * Search transactions by description or category, and filter across custom date ranges with real-time balance calculations.
+* **Day totals**: Each day group shows that day’s net as a signed amount, in the same ledger format as the rows.
 * **Edit & Delete with Confirmation**: Tap a transaction to edit or delete it. Edits show a review of exactly what will change before anything is saved; deletes require an explicit confirmation. Nothing is sent to the server until you approve.
 * **CSV Export**: Download filtered transactions as a CSV file. Exports are capped at **5,000 rows**; narrow the date range or filters if you exceed the limit.
 
@@ -86,6 +88,14 @@ The system features a **Flutter 3 mobile application** offering both a dark glas
 * **Per-User Rate Limiting**: The API allows 60 requests per minute per authenticated user (falling back to IP for unauthenticated requests) and returns `429 Too Many Requests` when exceeded.
 * **Ownership Enforcement**: Devices, scheduled bills, transactions, debts, and categories are scoped to the authenticated user, so one account cannot read or modify another's records.
 * **Zero Log Leakage**: Debug print statements and error traces are strictly restricted to `kDebugMode`.
+
+### ✉️ Email Verification
+* **Signed in straight away**: Creating an account signs the user in and opens the app.
+* **Dismissible reminder**: A banner asks them to open the link sent to their address. It can be dismissed for the session. When the app returns to the foreground it checks whether the address is verified, and the banner goes away on its own once it is.
+
+### 📱 Alerts on Every Signed-In Phone
+* Each installation registers its own push token. Budget, bill, and debt alerts are delivered to every phone still signed in to the account.
+* **Sign-out forgets that phone only.** Other devices keep receiving alerts. Sign-out tells the API to drop this phone’s token before the session ends. If the server cannot be reached, the app invalidates the token at Firebase, so a later delivery fails and the backend drops the device.
 
 ---
 
@@ -112,7 +122,7 @@ Aureli utilizes a decoupled, cloud-hosted client-server architecture:
 │             Flutter App              │ ─────────────────────> │      Spring Boot REST API        │
 │          (Android / iOS)             │   (Bearer JWT Token)   │       (Java 21 on Render)        │
 │                                      │                        │                                  │
-│  • Dark & Light Dual Theming         │                        │  • Security Filter (Admin SDK)   │
+│  • System, Light & Dark Theming      │                        │  • Security Filter (Admin SDK)   │
 │  • Provider State Architecture       │                        │  • Savings & Budget Calculator   │
 │  • Live Cloud API (Render Hosted)    │                        │  • Scheduled Cron Jobs (Worker)  │
 │  • AES-256 Secure Local Storage      │                        │  • JPA / Hibernate Repositories  │
@@ -128,6 +138,7 @@ Aureli utilizes a decoupled, cloud-hosted client-server architecture:
                                                                 │  • Transactions & Categories     │
                                                                 │  • Scheduled Bills & Reminders   │
                                                                 │  • Category Budgets & Alerts     │
+                                                                │  • Devices (one push token each) │
                                                                 └──────────────────────────────────┘
 ```
 
@@ -139,7 +150,7 @@ Aureli utilizes a decoupled, cloud-hosted client-server architecture:
 | :--- | :--- | :--- |
 | **Mobile Client** | **Flutter 3.x / Dart 3.x** | Native Android application with cross-platform architecture. |
 | **State Management** | **Provider** | Reactive, scalable state management across the app. |
-| **Mobile UI** | **Material 3 + Glassmorphism** | Dual dark/light theme with frosted blur surfaces and responsive layout. |
+| **Mobile UI** | **Material 3, Manrope, design tokens** | System, light, and dark. Canvas, panel, and glass surfaces. Ledger-style amounts. |
 | **Charts** | **fl_chart** | Smooth vector graphics for financial trends and category breakdowns. |
 | **Local Security** | **FlutterSecureStorage** | AES-256 hardware-backed encryption via Android Keystore. |
 | **Backend Framework** | **Spring Boot 4.x (Java 21)** | Enterprise-grade REST microservice hosted live 24/7 on Render. |
@@ -165,7 +176,8 @@ Requests are rate limited to **60 per minute** per user. Exceeding the limit ret
 | `GET` | `/api/v1/me` | Retrieve authenticated user profile and settings. |
 | `PATCH` | `/api/v1/me/savings-rate` | Update monthly savings target percentage (between $5.0\%$ and $20.0\%$). |
 | `PATCH` | `/api/v1/me/onboarding` | Mark onboarding wizard completion status. |
-| `PATCH` | `/api/v1/me/fcm-token` | Register or update mobile device FCM push token. |
+| `PATCH` | `/api/v1/me/fcm-token` | Register or refresh this phone’s FCM push token. One row per device, so several phones can stay signed in. |
+| `POST` | `/api/v1/me/fcm-token/unregister` | Forget this phone’s push token on sign-out. Other devices are left alone. Returns `204`. |
 
 ### 🏷️ Categories (`/api/v1/categories`)
 | Method | Endpoint | Description |
@@ -199,7 +211,7 @@ For transaction creation, `clientRequestId` is scoped to the authenticated user 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/scheduled-transactions` | List all upcoming and paid scheduled commitments. |
-| `POST` | `/api/v1/scheduled-transactions` | Schedule a new bill (`ONE_TIME`, `WEEKLY`, `MONTHLY`, `YEARLY`). |
+| `POST` | `/api/v1/scheduled-transactions` | Schedule a new bill (`ONCE`, `WEEKLY`, `MONTHLY`, `YEARLY`). |
 | `PUT` | `/api/v1/scheduled-transactions/{id}` | Update scheduled bill details or due date. |
 | `DELETE`| `/api/v1/scheduled-transactions/{id}` | Cancel/delete a scheduled bill. |
 | `POST` | `/api/v1/scheduled-transactions/{id}/pay` | **1-Tap Pay Now**: Logs payment to expenses and advances recurring schedule. |
@@ -266,3 +278,29 @@ The latest `app-release.apk` is hosted in our shared Google Drive folder.
 1. Open **Aureli** and tap **Sign Up** to create an account (or **Log In** if you already have one).
 2. Complete the quick initial onboarding setup to configure your monthly income, savings preference, and category budgets.
 3. Start marking your transactions and managing your wealth effectively!
+
+---
+
+## 🛠️ Local Development
+
+Release builds talk to the API on Render. To run the API on your own machine, use the Compose file in `backend/`. It starts a throwaway Postgres 16 and the API on this computer. It does not connect to Supabase or the production database.
+
+```bash
+cd backend
+docker compose up --build -d    # API on http://127.0.0.1:8080
+docker compose logs -f api
+docker compose down -v          # stop and wipe the local database
+```
+
+Postgres is published on `127.0.0.1:55441` (database `aureli`, user `postgres`, password `localdev`). The API reads a Firebase service-account JSON so it can check sign-in tokens. That file is gitignored. Point Compose at it with `FIREBASE_KEY_FILE` if it is not in the default path next to the Compose file, and it is mounted read-only.
+
+Point the app at the local API:
+
+```bash
+cd mobile
+flutter run --dart-define=BASE_URL=http://localhost:8080/api/v1
+```
+
+On a phone attached over USB, `adb reverse tcp:8080 tcp:8080` makes `localhost:8080` on the phone reach the API on the computer. Sign-in still uses the real Firebase project.
+
+The app’s layout, design system, and tests are in [`mobile/README.md`](mobile/README.md).
