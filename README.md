@@ -258,8 +258,8 @@ For transaction creation, `clientRequestId` is scoped to the authenticated user 
 > **Note**: The backend is already hosted and running live on Render. You do **not** need to set up, configure, or host any backend servers or databases. The app connects directly to the cloud backend out of the box.
 
 ### Step 1: Download from Google Drive
-The latest `app-release.apk` is hosted in our shared Google Drive folder.
-1. Open the Google Drive folder link on your Android phone.
+The `app-release.apk` is hosted on Google Drive. Anyone with the link can download it.
+1. Open the [download link](https://drive.google.com/uc?export=download&id=1P8jBJ0gQkR4qxGxeqK9rkc2BiZUhQCg5) on your Android phone.
 2. Tap on the `app-release.apk` file to download it to your device.
 
 ---
