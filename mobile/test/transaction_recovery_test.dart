@@ -71,6 +71,26 @@ void main() {
     expect(api.getCount, 2, reason: 'explicit refresh still works');
   });
 
+  test('a late health response recovers a failed read without a network switch', () async {
+    final api = _Server()..online = false;
+    final health = StreamController<void>();
+    addTearDown(health.close);
+    final p = TransactionProvider(api, serverReady: health.stream);
+    addTearDown(p.dispose);
+    await p.ensureTransactions();
+    expect(p.isOffline, isTrue);
+    seedServerTransaction(api, id: 42);
+    api.online = true;
+    health.add(null);
+    await settle();
+    expect(p.isOffline, isFalse);
+    expect(p.transactions.single.id, 42);
+    final calls = api.getCount;
+    health.add(null);
+    await settle();
+    expect(api.getCount, calls, reason: 'healthy startup is already covered');
+  });
+
   test('throttling retains rows, stops pagination and clears after a retry', () async {
     final api = _Server();
     seedServerTransaction(api, id: 1);

@@ -76,6 +76,7 @@ class TransactionProvider with ChangeNotifier {
   bool _isOffline = false;
   Timer? _retryTimer;
   StreamSubscription<bool>? _connectivitySubscription;
+  StreamSubscription<void>? _serverSubscription;
 
   /// Called after the server accepted a change to transactions made here (queued items
   /// synced, or a transaction edited / deleted), so dependent data (budget / debt
@@ -152,12 +153,21 @@ class TransactionProvider with ChangeNotifier {
   TransactionProvider(
     this._apiService, {
     Stream<bool>? connectivityChanges,
+    Stream<void>? serverReady,
     this.onFinancialDataChanged,
     this.retryDelay = const Duration(seconds: 30),
   }) {
     _startMonthLoad();
     _loadCachedData();
     _loadPendingFromQueue();
+    // A sleeping backend can wake up without any Wi-Fi/mobile change.
+    // A normal startup ping must never trigger another request burst.
+    _serverSubscription = serverReady?.listen((_) {
+      if (!_disposed && _isOffline && !_isLoading &&
+          _networkAvailable != false && _syncInFlight == null) {
+        unawaited(onConnectivityRestored());
+      }
+    });
     _connectivitySubscription = connectivityChanges?.listen((online) {
       final recovering = _networkAvailable == false || _isOffline;
       _networkAvailable = online;
@@ -1043,6 +1053,7 @@ class TransactionProvider with ChangeNotifier {
   void dispose() {
     _disposed = true;
     _connectivitySubscription?.cancel();
+    _serverSubscription?.cancel();
     _retryTimer?.cancel();
     super.dispose();
   }

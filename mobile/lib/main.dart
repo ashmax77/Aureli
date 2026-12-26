@@ -68,6 +68,7 @@ class MyApp extends StatelessWidget {
                 // (onFinancialDataChanged is attached by HomeNavigationScaffold, where the budget
                 // and debt providers are reachable.)
                 connectivityChanges: ConnectivityService.onlineChanges(),
+                serverReady: apiService.serverReady,
               ),
             ),
             ChangeNotifierProvider(create: (_) => BudgetProvider(apiService)),

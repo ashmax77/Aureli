@@ -20,6 +20,8 @@ class ApiService {
   static const Duration _warmUpTimeout = Duration(seconds: 100);
   bool _serverWarm = false;
   Future<void>? _warmUp;
+  final _serverReady = StreamController<void>.broadcast();
+  Stream<void> get serverReady => _serverReady.stream;
 
   // In-flight GET request deduplication cache to minimize redundant mobile bandwidth consumption
   final Map<String, Future<http.Response>> _inFlightGetRequests = {};
@@ -36,15 +38,15 @@ class ApiService {
   String? get currentUserId => _authService.currentUser?.uid;
 
   /// Pings the health endpoint so a sleeping Render free-tier container starts waking up.
-  /// Only one ping is in flight at a time. Requests made before the server has answered
-  /// wait for it (see [_awaitServer]), so concurrent first requests share one wake-up
-  /// instead of each timing out against a cold server.
+  /// Only one ping is in flight. Requests share a brief wait and a late
+  /// health response lets the app recover after a cold-start timeout.
   void wakeUpServer() {
     if (_serverWarm || _warmUp != null) return;
     try {
       final uri = Uri.parse('$_rootUrl/health');
       _warmUp = _client.get(uri).timeout(_warmUpTimeout).then((response) {
         _serverWarm = response.statusCode < 500;
+        if (response.statusCode == 200) _serverReady.add(null);
         if (kDebugMode) debugPrint("ApiService: Server warm-up responded with ${response.statusCode}");
       }).catchError((e) {
         if (kDebugMode) debugPrint("ApiService: Server warm-up ping: $e");
@@ -93,7 +95,14 @@ class ApiService {
 
   void _throttle(String? owner, http.Response response) {
     final now = DateTime.now();
-    final value = response.headers['retry-after']?.trim();
+    // Some HTTP clients preserve the server's original header casing.
+    String? value;
+    for (final header in response.headers.entries) {
+      if (header.key.toLowerCase() == 'retry-after') {
+        value = header.value.trim();
+        break;
+      }
+    }
     final seconds = int.tryParse(value ?? '');
     DateTime? until;
     if (seconds != null && seconds >= 0) {
