@@ -86,6 +86,9 @@ class SpendingHero extends StatelessWidget {
     final t = context.tokens;
     final state = BudgetState.of(spent: spent, budget: budget);
     final accent = state.color(t);
+    final statusLabel = state == BudgetState.nearing && spent == budget
+        ? 'At limit'
+        : state.label;
     final hasBudget = state != BudgetState.none;
     final ratio = hasBudget ? spent / budget! : 0.0;
     final left = hasBudget ? budget! - spent : 0.0;
@@ -94,12 +97,12 @@ class SpendingHero extends StatelessWidget {
         StringBuffer('Spent in $monthLabel: LKR ${formatAmount(spent)}');
     if (hasBudget) {
       semantics.write(
-          ', ${(ratio * 100).round()} percent of the budget, ${state.label}');
+          ', ${(ratio * 100).round()} percent of the budget, $statusLabel');
     }
 
     semantics.write('. Cash LKR ${formatAmount(cashSpent)}. Bank LKR ${formatAmount(bankSpent)}');
     semantics.write('. Income LKR ${formatAmount(income)}. Net cash flow LKR ${formatAmount(netCashFlow)}.');
-    if (spendable != null) semantics.write(' Available LKR ${formatAmount(spendable!)}.');
+    if (spendable != null) semantics.write(' Monthly allowance LKR ${formatAmount(spendable!)}.');
 
     return Semantics(
       container: true,
@@ -126,7 +129,7 @@ class SpendingHero extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(state.label, style: AppText.label.copyWith(color: accent)),
+                        Text(statusLabel, style: AppText.label.copyWith(color: accent)),
                         if (onTap != null) Icon(Icons.chevron_right_rounded, color: accent, size: 17),
                       ],
                     ),
@@ -233,7 +236,7 @@ class SpendingHero extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      Text('Available to spend', style: AppText.bodySmall.copyWith(color: t.inkSecondary)),
+                      Text('Monthly allowance', style: AppText.bodySmall.copyWith(color: t.inkSecondary)),
                       Money(spendable!, tone: spendable! < 0 ? MoneyTone.negative : MoneyTone.neutral),
                     ],
                   ),

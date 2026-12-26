@@ -97,6 +97,7 @@ void main() {
         for (final (spent, label, colour, limit) in [
           (10000.0, 'On track', tokens.emerald, 100000.0),
           (95000.0, 'Nearing limit', tokens.amber, 100000.0),
+          (100000.0, 'At limit', tokens.amber, 100000.0),
           (150000.0, 'Over budget', tokens.coral, 100000.0),
           (0.0, 'No limit set', tokens.inkSecondary, null),
         ]) {

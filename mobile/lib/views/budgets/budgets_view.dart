@@ -685,14 +685,19 @@ class _BudgetsViewState extends State<BudgetsView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Available to spend', style: AppText.body.copyWith(color: context.textSecondary)),
+                      Text('Monthly allowance', style: AppText.body.copyWith(color: context.textSecondary)),
                       const SizedBox(height: 6),
                       FittedBox(fit: BoxFit.scaleDown, child: Money(summary.spendableAllowance,
                           style: AppText.hero.copyWith(fontSize: 30))),
+                      const SizedBox(height: 4),
+                      Text('After LKR ${formatAmount(summary.monthlyReservedSavings)} in savings',
+                          style: AppText.bodySmall.copyWith(color: context.textSecondary)),
                       const SizedBox(height: 16),
                       const Divider(),
                       const SizedBox(height: 14),
-                      _budgetLine('Reserved for savings', summary.monthlyReservedSavings),
+                      _budgetLine('Scheduled payments', summary.scheduledPaymentsTotal),
+                      const SizedBox(height: 10),
+                      _budgetLine('Category budgets', summary.totalAllocatedCategoryBudgets),
                       const SizedBox(height: 10),
                       _budgetLine('Unallocated', summary.unallocatedAllowance),
                     ],
@@ -764,7 +769,7 @@ class _BudgetsViewState extends State<BudgetsView> {
                                         Text(cat.name, style: AppText.title2.copyWith(
                                           fontSize: 15, color: context.textPrimary)),
                                         if (limit != null)
-                                          Text(_getStatusText(status),
+                                          Text(spent == limit ? 'At limit' : _getStatusText(status),
                                             style: AppText.label.copyWith(color: color)),
                                       ],
                                     ),

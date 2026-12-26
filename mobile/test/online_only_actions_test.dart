@@ -332,7 +332,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      await tester.tap(find.text('Complete Onboarding Setup'));
+      await tester.tap(find.byKey(const Key('finish-setup')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -341,7 +341,7 @@ void main() {
       expect(api.calls, isNot(contains('PATCH /me/onboarding')),
           reason: 'must not mark onboarding complete after a failed step');
       // Button is back so the user can simply try again.
-      expect(find.text('Complete Onboarding Setup'), findsOneWidget);
+      expect(find.text('Finish setup'), findsOneWidget);
     });
 
     testWidgets('onboarding reports a failure of the final step too', (tester) async {
@@ -378,7 +378,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       await tester.runAsync(() async {
-        await tester.tap(find.text('Complete Onboarding Setup'));
+        await tester.tap(find.byKey(const Key('finish-setup')));
         await settle(150); // the successful savings-rate call writes to storage
       });
       await tester.pump();
@@ -411,7 +411,7 @@ void main() {
       expect(find.byKey(const Key('categories-failed')), findsOneWidget);
 
       // Finishing now would mark onboarding complete with nothing set up.
-      await tester.tap(find.text('Complete Onboarding Setup'));
+      await tester.tap(find.byKey(const Key('finish-setup')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.textContaining('categories have not loaded'), findsOneWidget);

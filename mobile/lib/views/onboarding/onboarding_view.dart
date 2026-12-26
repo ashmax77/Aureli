@@ -568,6 +568,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                               color: context.tokens.emerald),
                         )
                       : ElevatedButton(
+                          key: const Key('finish-setup'),
                           onPressed: _complete,
                           style: ElevatedButton.styleFrom(
                             padding: EdgeInsets.symmetric(vertical: 16),

@@ -263,9 +263,9 @@ class _AppTutorialGuideState extends State<AppTutorialGuide> {
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            title: "Available to spend",
+            title: "Monthly allowance",
             description:
-                "This is your income after planned savings and scheduled bills. Check Total spent to see how much you’ve used.",
+                "This is your income after savings. Open Budgets to see how much you’ve set aside for bills and categories.",
             icon: Icons.check_circle_outline_rounded,
           ),
         ],

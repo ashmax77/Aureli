@@ -4,19 +4,17 @@ import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import '../theme/app_tokens.dart';
 
-/// A row in an action sheet: tinted icon tile, title, one line of explanation.
+/// A row in an action sheet: icon, title, one line of explanation.
 class QuickActionTile extends StatelessWidget {
   const QuickActionTile({
     super.key,
     required this.icon,
-    required this.color,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
-  final Color color;
   final String title;
   final String subtitle;
   final VoidCallback onTap;

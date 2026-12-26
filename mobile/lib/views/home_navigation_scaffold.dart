@@ -212,7 +212,6 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
                 SizedBox(height: 16),
                 QuickActionTile(
                   icon: Icons.add_rounded,
-                  color: context.tokens.emerald,
                   title: 'Log expense or income',
                   subtitle: 'Cash or bank transfer',
                   onTap: () {
@@ -228,7 +227,6 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
                 SizedBox(height: 8),
                 QuickActionTile(
                   icon: Icons.event_rounded,
-                  color: context.tokens.cobalt,
                   title: 'Schedule a payment',
                   subtitle: 'One-time and recurring bills',
                   onTap: () {
@@ -247,7 +245,6 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
                 SizedBox(height: 8),
                 QuickActionTile(
                   icon: Icons.category_rounded,
-                  color: context.tokens.amber,
                   title: 'Create a category',
                   subtitle: 'Set a name and spending limit',
                   onTap: () {
@@ -258,7 +255,6 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
                 SizedBox(height: 8),
                 QuickActionTile(
                   icon: Icons.account_balance_rounded,
-                  color: context.tokens.emerald,
                   title: 'Loans & debts',
                   subtitle: 'Record a loan or repayment',
                   onTap: () {
