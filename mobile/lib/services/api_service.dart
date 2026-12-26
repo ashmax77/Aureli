@@ -164,7 +164,9 @@ class ApiService {
         metrics.recordRetry();
         _markServerCold();
         await Future.delayed(const Duration(seconds: 2));
-        final response = await requestFn(headers).timeout(_requestTimeout);
+        final retryHeaders = await _getHeaders();
+        if (owner != currentUserId) return http.Response('', 401);
+        final response = await requestFn(retryHeaders).timeout(_requestTimeout);
         _logResponse(response);
         return response;
       } catch (e) {
