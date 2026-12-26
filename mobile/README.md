@@ -1,108 +1,101 @@
-# Aureli — Mobile App
+# Aureli for Android
 
-[![Frontend](https://img.shields.io/badge/Flutter-3.32.5-02569B.svg?style=flat&logo=flutter)](https://flutter.dev)
-[![Language](https://img.shields.io/badge/Dart-3.5%2B-0175C2.svg?style=flat&logo=dart)](https://dart.dev)
-[![State](https://img.shields.io/badge/State-Provider-5C2D91.svg?style=flat)](https://pub.dev/packages/provider)
-[![Auth](https://img.shields.io/badge/Auth-Firebase-FFCA28.svg?style=flat&logo=firebase)](https://firebase.google.com)
+The [project README](../README.md) covers monthly budgeting, the API and the Android beta. This guide covers the Flutter client, including how to exercise offline saves and reproduce the screenshots.
 
-The Android client for **Aureli**. It signs in with Firebase, talks to the Spring Boot API, and keeps a local copy of the ledger so the app stays usable offline. The product, the API, and the hosted backend are described in the [project README](../README.md).
+## Run the app
 
-Release builds call the API on Render. A debug build can be pointed at the local Docker stack instead.
+The [build workflow](../.github/workflows/deploy.yml) uses Flutter 3.32.5. The [package manifest](pubspec.yaml) specifies Dart `>=3.5.0 <4.0.0`. Install the Android SDK, connect a device or start an emulator, and place the matching Firebase Android configuration at `android/app/google-services.json`. Keep this file out of Git.
 
----
-
-## 🌟 What the App Does
-
-* **Five tabs**: Dashboard, Transactions, Budgets, Analytics, and Lifetime. Profile, loans and debts, scheduled payments, and the notification inbox open from there.
-* **Quick actions**: The add button offers log expense or income, schedule a payment, create a category, and loans and debts.
-* **System, Light, and Dark**: System is the default and follows the phone. The choice is stored on the device.
-* **Ledger-style money**: Amounts share one widget. Sign and colour say whether a figure is income, an expense, or a net.
-* **Day totals**: Each day on the transactions list shows that day’s net in the same format as the rows.
-* **Debts and scheduled payments**: A net-position card, status pills, progress against what is still owed, and due badges (`Due today`, `Due in 4d`, `Overdue 1d`).
-* **Analytics**: Month header, a Monthly / Weekly switch, a category donut, and budget-versus-actual bars.
-* **Email reminder**: After sign-up the account is already signed in. A banner asks the user to open the verification link, can be dismissed for the session, and clears itself once the address is verified. Returning to the app rechecks.
-* **This phone’s alerts**: The installation registers its own push token. Signing out asks the API to forget that token, so the other phones on the account keep their alerts. A message that arrives while the app is open is shown as a card: red when a limit was passed, amber for a warning, blue otherwise.
-* **Guided tour**: A five-step dialog from Profile, on the same panel, type, and buttons as the rest of the app.
-* **Offline ledger**: New transactions can wait in an encrypted queue and sync when the connection returns. Edits, deletes, debts, scheduled payments, categories, and budget limits need the server.
-
----
-
-## 🚀 Run It
-
-Flutter **3.32.5** (the version the CI workflow builds with) and the Dart SDK `>=3.5.0 <4.0.0`. A `google-services.json` for the Firebase project belongs in `android/app/` and is gitignored.
+Run these commands from `mobile/`.
 
 ```bash
-cd mobile
 flutter pub get
 flutter run
 ```
 
-That build uses `https://aureli-9twx.onrender.com/api/v1`. To use the local API from [`backend/docker-compose.yml`](../backend/docker-compose.yml) (start that stack first; it is a throwaway database):
-
-```bash
-flutter run --dart-define=BASE_URL=http://localhost:8080/api/v1
-```
-
-On a phone attached over USB, forward the port so `localhost` on the phone is the computer:
+By default the client calls `https://aureli-9twx.onrender.com/api/v1`. To use the [local Docker stack](../README.md#local-development), start the stack first. For a USB-connected Android phone, run the following commands from `mobile/`.
 
 ```bash
 adb reverse tcp:8080 tcp:8080
+flutter run --dart-define=BASE_URL=http://localhost:8080/api/v1
 ```
 
-Sign-in still goes through the real Firebase project. The local API only checks those tokens.
+The debug build allows local HTTP. Firebase still handles sign-in, so the client and local backend must use the same Firebase project.
 
----
+## Find your way around
 
-## 🎨 Design System
+**Dark** is the initial theme on a new installation. Open **Profile → App theme** to select **Dark**, **Light** or **Match device**. The [theme provider](lib/providers/theme_provider.dart) restores a saved choice at startup.
 
-Colours, spacing, radii, and type live in `lib/theme/`. Screens read them from the theme (`context.tokens`, `AppText`, `AppSpace`, `AppRadius`) so a screen does not invent its own palette.
+| Tab | What to look for |
+| --- | --- |
+| Dashboard | Monthly spending, income, cash flow and recent expenses. Tap **+** in the header for quick actions or the avatar for Profile. |
+| Transactions | Use **+** to add an expense or income. Search notes and filter the list. Dates with multiple entries show totals by payment method. |
+| Budgets | See the monthly allowance, scheduled payments, category limits and unallocated amount. Tap a category to adjust it or **+** to add one. |
+| Analytics | Switch between monthly and weekly views and compare expenses across categories. |
+| Lifetime | Review total savings, income, expenses and milestones. |
 
-| Piece | Where | What it is |
-| :--- | :--- | :--- |
-| **Tokens** | `app_tokens.dart` | Light and dark `AureliTokens`: canvas, panel, hairline, ink tiers, brand, emerald, coral, amber, cobalt. |
-| **Type** | `app_text.dart` | Manrope, bundled under `assets/fonts/`. Hero 34, titles 20 and 16, body 14, captions 11. Figures use tabular numbers. |
-| **Space** | `AppSpace` | A 4-point grid. Screen padding is 20. |
-| **Radius** | `AppRadius` | 8 for inputs and chips, 14 for cards and buttons, 24 for the hero, sheets, and dialogs, pill for toggles. |
-| **Surfaces** | `glass_card.dart` | **Canvas** is the screen, **panel** is lists and charts, **glass** is sheets and overlays. |
-| **Money** | `money_text.dart` | One amount widget. Tone follows the sign, or stays neutral. |
-| **Bars** | `meter_bar.dart` | Progress for budgets, debts, and budget versus actual. |
-| **Pills & notices** | `status_pill.dart` | Status chips and the short tinted notices on cards. |
-| **Switch** | `segment_toggle.dart` | Two or more choices, as on expense / income and Monthly / Weekly. |
-| **In-app alert** | `in_app_alert.dart` | The card for a push that arrives while the app is open. |
+The profile also contains the notification inbox, optional biometric lock and **App tour**. Firebase Cloud Messaging registers a token for each installation. The [authentication provider](lib/providers/auth_provider.dart) unregisters the [device token](lib/services/push_token_service.dart) during sign-out.
 
-Labels are sentence case (`Scheduled payments`, `Log out`, `Record loan or debt`).
+## Follow a transaction through the app
 
----
+1. The [entry form](lib/views/dashboard/dashboard_view.dart) submits a new transaction to [TransactionProvider](lib/providers/transaction_provider.dart). The provider creates the request ID before sending the POST.
+2. When a connection failure leaves the result uncertain, the form calls `queueLastCreate()`. The [offline queue](lib/services/offline_queue_service.dart) preserves the request ID and account owner in secure storage. If storage fails, the form stays open so the user can retry.
+3. The transaction list combines confirmed rows with pending entries. The [snapshot cache](lib/services/snapshot_cache_service.dart) stores the last known server data separately. Pending rows survive a restart.
+4. The [offline shell](lib/widgets/offline_aware_shell.dart) requests sync at startup and on resume. The provider also listens for connectivity changes. Concurrent sync triggers share a single replay process.
+5. When the server returns 201, the provider removes the queued request, applies the receipt and refreshes the affected views. A temporary failure keeps the entry queued. A server rejection records a failure for that entry.
 
-## 📁 Layout
+Only new income and expense entries use this queue. Edits, deletions, scheduled payments, repayments, categories, budget limits, savings preferences and onboarding completion require a connection.
 
-| Path | Contents |
-| :--- | :--- |
-| `lib/main.dart` | App start, theme, biometric lock, and the email-verification check when the app resumes. |
-| `lib/theme/` | Tokens, type scale, and the light and dark `ThemeData`. |
-| `lib/models/` | Transactions, categories, budgets, debts, scheduled payments, lifetime stats, notifications. |
-| `lib/providers/` | Provider state for auth, transactions, budgets, debts, scheduled payments, notifications, lifetime, theme, and security. |
-| `lib/services/` | HTTP API, Firebase auth, push-token identity, offline queue, snapshot cache, secure storage. |
-| `lib/views/` | Screens: auth, onboarding, dashboard, transactions, budgets, analytics, lifetime, debts, scheduled payments, profile, notifications, guided tour. |
-| `lib/widgets/` | Shared surfaces, the nav bar, money, banners, and the in-app alert. |
-| `assets/fonts/` | Manrope, from Regular through ExtraBold. |
-| `test/` | Widget and provider tests, plus `test/visual/` for rendered screens. |
+### Try it on a phone
 
-`ApiService.baseUrl` is the compile-time `BASE_URL`, falling back to the Render host. Requests send `Authorization: Bearer <Firebase ID token>`.
+Sign in online and load the month and categories first. Use a test account.
 
----
+- Enable airplane mode, add a small expense and check that it appears as pending.
+- Close and reopen the app while offline. Check that the pending entry remains visible.
+- Reconnect with the app open. Check that the pending indicator clears and only one entry appears after a refresh.
 
-## 🧪 Tests
+Airplane mode tests an unreachable server. The [lost-response test](test/offline_sync_test.dart#L255-L286) covers a different failure by letting the simulated server save the expense before it drops the response.
+
+## Startup and request handling
+
+[HomeNavigationScaffold](lib/views/home_navigation_scaffold.dart) builds each tab on its first visit. A returning user can see cached data during refresh. [ApiService](lib/services/api_service.dart) shares matching in-flight GET requests and uses a per-account cooldown after a 429 response. It observes `Retry-After`, limits the wait for reads and lets the transaction form preserve unconfirmed writes.
+
+## Code map
+
+| Location | Responsibility |
+| --- | --- |
+| [lib/main.dart](lib/main.dart) | Providers, authentication, theme selection and app lifecycle |
+| [lib/theme](lib/theme/) | Light and dark palettes, spacing, shape, typography and Material components |
+| [lib/models](lib/models/) | Transaction, budget, category, debt and notification data |
+| [lib/providers](lib/providers/) | Screen state, account changes, refreshes and queue replay |
+| [lib/services](lib/services/) | HTTP, Firebase, connectivity, storage and caching |
+| [lib/views](lib/views/) | Authentication, setup, the five tabs and supporting screens |
+| [lib/widgets](lib/widgets/) | Navigation, panels, amount formatting, meters and sync feedback |
+| [test](test/) | Unit tests, widget tests, fake APIs and visual renders |
+
+### Shared design components
+
+Use [theme tokens](lib/theme/app_tokens.dart) and [Manrope text styles](lib/theme/app_text.dart) for both themes. [Money](lib/widgets/money_text.dart) formats signed amounts with tabular digits. [MonthHeading](lib/widgets/month_heading.dart) provides common calendar controls. The same file defines the header add button so it stays clear of amounts when lists scroll. [SpendingHero](lib/widgets/spending_hero.dart) combines the budget meter with a text label for each state.
+
+## Tests and previews
+
+Run the standard Flutter suite from `mobile/`.
 
 ```bash
-cd mobile
 flutter test
 ```
 
-Rendered screens (light and dark, including a narrow phone at 1.3× text) are skipped in that run. To write them out:
+To focus on offline behaviour and the visual foundations, run these groups separately.
 
 ```bash
-flutter test test/visual --dart-define=SCREENSHOTS=true
+flutter test test/offline_sync_test.dart test/transaction_recovery_test.dart test/restart_cache_test.dart
+flutter test test/design_foundations_test.dart test/spending_hero_test.dart test/animated_nav_bar_test.dart
 ```
 
-PNGs are written to `build/screens/`. The phone blocks screenshots, so this is the way to review layout without a device.
+The [visual suite](test/visual/screens_visual_test.dart) uses demo data. It runs separately and writes PNGs to `build/screens/`. It covers both themes and includes the dashboard, loans and scheduled payments at 320 logical pixels with text scaled to 130%.
+
+```bash
+flutter test --dart-define=SCREENSHOTS=true test/visual/screens_visual_test.dart
+```
+
+The workflow publishes these images as `aureli-ui-preview`. Physical-device checks are still useful for biometric unlock, push delivery and reconnecting on a mobile network.

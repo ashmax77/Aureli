@@ -1,306 +1,205 @@
-# Aureli — Personal Wealth Management & Financial Intelligence
+# Aureli
 
-[![Render Deployment](https://img.shields.io/badge/Backend%20Status-Live%20on%20Render-46E3B7?style=flat&logo=render&logoColor=white)](https://aureli-9twx.onrender.com/api/health)
-[![Backend](https://img.shields.io/badge/Backend-Spring%20Boot%204%20(Java%2021)-0B3B5A.svg?style=flat&logo=springboot)](https://spring.io/projects/spring-boot)
-[![Frontend](https://img.shields.io/badge/Frontend-Flutter%203.x%20(Dart)-02569B.svg?style=flat&logo=flutter)](https://flutter.dev)
-[![Database](https://img.shields.io/badge/Database-PostgreSQL%20(Supabase)-3ECF8E.svg?style=flat&logo=supabase)](https://supabase.com)
-[![Auth](https://img.shields.io/badge/Auth-Firebase%20Authentication-FFCA28.svg?style=flat&logo=firebase)](https://firebase.google.com)
+Aureli is a personal finance app for Android. Plan a month around your income, savings and bills, then track what you actually spend. You can record an expense without a connection and see when it syncs.
 
-**Aureli** is an intelligent, full-stack personal finance and wealth management platform designed to help users take disciplined control of their money. Rather than merely recording past expenses, Aureli introduces proactive financial intelligence: **automated & customizable savings reservations**, **spendable liquid allowance tracking**, **scheduled bill reminders with 1-tap payments**, and **dynamic category budget enforcement**, **debt & receivables tracking**, and **lifetime financial milestones**.
+[Try the Android beta](#try-the-android-beta) · [Offline sync](#how-aureli-handles-a-lost-response) · [Run locally](#local-development) · [API reference](#api-reference)
 
-The system features a **Flutter 3 mobile application** with a **System, Light, and Dark** theme (System is the default), a shared type scale, and ledger-style amounts, powered by a **Spring Boot 4 (Java 21) REST backend** hosted 24/7 on **Render**, backed by a **Supabase PostgreSQL** database, and integrated with **Firebase Cloud Messaging (FCM)** so every signed-in phone receives alerts.
+<p align="center">
+  <img src="docs/screenshots/dashboard-dark.png" alt="Dark dashboard with monthly spending, a budget meter and recent expenses" width="31%">
+  <img src="docs/screenshots/transactions-dark.png" alt="Dark transaction history grouped by date with signed rupee amounts" width="31%">
+  <img src="docs/screenshots/budgets-light.png" alt="Light budget view showing the monthly allowance and category limits" width="31%">
+</p>
 
----
+<p align="center"><em>Dashboard, Transactions and Budgets. Flutter renders with demo data in Sri Lankan rupees.</em></p>
 
-## 🌟 Key Features
+**Dark** is the default on first launch. Choose **Dark**, **Light** or **Match device** in **Profile → App theme**. Aureli remembers your choice on that phone.
 
-### 🏦 Flexible Savings Vault & Income Allocation Control
-* **User-Driven Savings Choice**: When recording any income, users can toggle whether they wish to allocate a portion toward savings or keep 100% of the income liquid and available for spending.
-* **Customizable Allocation Rate**: When savings is enabled, fine-tune the reservation percentage (e.g. 10%, 20%, 30%) on the fly or retain your default preference.
-* **Locked & Protected Wealth**: Reserved savings are mathematically segregated from discretionary funds—expense transactions cannot eat into this allocation.
-* **Cumulative Savings Vault**: Prominently displayed on the Home dashboard to track your growing wealth over time.
+## How Aureli handles a lost response
 
-### 🌓 System, Light, and Dark
-* **System (default)**: Follows the phone’s appearance. Light and Dark can be chosen from Profile, and the choice is remembered on the device.
-* **Light**: A cool grey canvas, white panels, and deep ink, with the same green for primary actions.
-* **Dark**: A midnight canvas. Lists, charts, and figures sit on solid panels; glass is reserved for sheets and overlays.
-* **One design language on every screen**: Manrope, sentence-case labels, and signed ledger amounts. The home spending figure is tinted by budget state (on plan, nearing the limit, or over it). The same treatment covers transactions, budgets, analytics, debts, scheduled payments, profile dialogs, notifications, the guided tour, and the card shown when a push arrives while the app is open.
+Consider a bus fare of **Rs. 80**. The server saves the expense, but the phone loses signal before the confirmation arrives. If the phone sends the same entry again, the ledger should still show just **Rs. 80**.
 
-### 🛡️ Spendable Liquid Allowance & Budget Enforcement
-* **Net Spendable Allowance Calculation**: Instantly computes actual spendable money using the formula:
-  $$\text{Spendable Allowance} = \max\Big(0, \text{Income} - \text{Monthly Reserved Savings} - \text{Scheduled Pending Bills}\Big)$$
-* **Unallocated Allowance Tracking**: Visually warns if category budget limits exceed what remains of your liquid allowance.
-* **Category Budget Limits**: Establish individual spending ceilings for each category with real-time percentage progress bars and breach alerts (`NORMAL`, `NEARING_90`, `EXCEEDED_100`).
+1. The [Flutter client](mobile/lib/providers/transaction_provider.dart) assigns a `clientRequestId` before sending the transaction. If a network failure leaves the save unconfirmed, it keeps the entry and its original ID in the [local queue](mobile/lib/services/offline_queue_service.dart).
+2. Once stored, the entry is visible as pending. The queue survives an app restart and retries when connectivity returns or the app resumes. **Sync now** starts a manual retry.
+3. The [Spring Boot service](backend/src/main/java/com/manager/money_manager/service/TransactionService.java) looks up the ID for the signed-in user. If that entry already exists, it returns the saved transaction.
+4. A [PostgreSQL unique index](backend/src/main/resources/db/migration/V6__add_transaction_idempotency.sql) on `(user_id, client_request_id)` covers concurrent requests with the same non-null ID. The [controller](backend/src/main/java/com/manager/money_manager/controller/TransactionController.java) handles that conflict by looking up the saved row.
 
-### 🏷️ Dynamic Categories & Tailored Defaults
-* **Custom Category Creation**: Add new user-defined expense or income categories directly from the Budgets tab.
-* **Default Category Presets**:
-  * **8 Expense Categories**: Groceries, Dining, Transport, Utilities, Entertainment, Housing, Education, and Medicine.
-  * **4 Income Categories**: Salary, Freelance, Investment, Other.
+Two separate Rs. 80 fares each get their own ID. Only a retry of the same entry reuses its ID.
 
-### 🚀 Interactive Onboarding Setup
-* Guides first-time users through configuring their monthly income, setting an initial savings preference, and strategically distributing remaining spendable funds across essential budget categories.
+**See the tests.** The [Flutter test](mobile/test/offline_sync_test.dart#L255-L286) uses a simulated server that saves Rs. 80 and drops the response. After replay, it checks for one saved expense and an empty queue. A separate [Java service test](backend/src/test/java/com/manager/money_manager/service/TransactionServiceTest.java#L139-L160) verifies that a repeat ID returns the original transaction without a second save.
 
-### ⏰ Scheduled Bills & Smart Reminder Engine
-* **Recurring & One-Time Bills**: Manage commitments as one-time, weekly, monthly, or yearly, with relative due badges (`Due today`, `Due in 2 days`, `Overdue`).
-* **1-Tap "Pay Now" Execution**: Instantly records the payment in the transaction ledger and automatically rolls recurring bills forward to their next due date.
-* **Automated Cron Alerts**: Spring Boot background workers scan pending commitments daily (08:00) to dispatch Firebase Cloud Messaging (FCM) push notifications and persistent in-app notifications.
+### What works offline
 
-### 🤝 Debts & Receivables
-* **Borrowed & Lent Tracking**: Record money you owe (`BORROWED`) or money owed to you (`LENT`), each with a counterparty, principal, optional interest rate, and due date.
-* **Repayment Ledger**: Log partial or full repayments; remaining balance and status update automatically.
-* **Lifecycle Status**: Debts move through `ACTIVE`, `SETTLED`, `OVERDUE`, and `CANCELLED` states.
-* **Due Date Reminders**: Set how many days before the due date you want a reminder. A background scheduler also flags overdue debts and sends notifications.
+| Action | Behaviour |
+| --- | --- |
+| Record new income or an expense | Aureli stores the entry on the phone and marks it pending until the API confirms it. A failed local save leaves the form open. |
+| Review previous activity | A returning user can see cached data where available. The cache may contain only part of the month’s history. |
+| Edit or delete a synced transaction, change a budget or category, manage a debt, or pay a scheduled bill | These actions need a connection. The app queues only new income and expense entries. |
 
-### 🏆 Lifetime Financial Milestones
-* **Lifetime Stats**: Cumulative financial statistics across your whole account history, optionally filtered by year.
-* **Achievements**: Unlockable milestones that reward consistent money management, shown in a dedicated Lifetime Journey view.
+The client [shares matching GET requests](mobile/lib/services/api_service.dart) while they are in progress. It honours `Retry-After` on HTTP 429 responses and limits automatic read retries. The [navigation shell](mobile/lib/views/home_navigation_scaffold.dart) loads tabs on first visit to reduce startup requests.
 
-### 📊 Real-Time Financial Dashboard & Analytics
-* **At-a-Glance Intelligence**: Displays current month expenses, total income, net cash flow, and month-over-month trend pills.
-* **Dashboard Summary**: A single aggregated endpoint feeds the dashboard, including cash, card, and bank transfer expense breakdowns.
-* **Savings Goal**: Track progress toward a personal savings goal directly from the dashboard.
-* **Interactive Charts**: A monthly or weekly view, a category donut, budget-versus-actual progress, and multi-month trends, drawn with `fl_chart`.
-* **Global Quick-Action FAB**: One-tap access to log expenses, record income, schedule a payment, create a category, or open loans and debts from any tab.
+## Planning a month
 
-### 💳 Transaction Management
-* Search transactions by description or category, and filter across custom date ranges with real-time balance calculations.
-* **Day totals**: Each day group shows that day’s net as a signed amount, in the same ledger format as the rows.
-* **Edit & Delete with Confirmation**: Tap a transaction to edit or delete it. Edits show a review of exactly what will change before anything is saved; deletes require an explicit confirmation. Nothing is sent to the server until you approve.
-* **CSV Export**: Download filtered transactions as a CSV file. Exports are capped at **5,000 rows**; narrow the date range or filters if you exceed the limit.
+The figures below match the **Budgets** screenshot. With income of Rs. 210,000 and Rs. 42,000 reserved for savings, you start with Rs. 168,000 to allocate.
 
-### 📡 Network Resiliency & Offline Mode
-* **Smart Offline Queue**: When a new transaction can't reach the server, users can save it to an encrypted on-device queue. The queue survives app restarts.
-* **Pending Status**: Queued transactions are listed immediately (transactions tab and dashboard) with a **Pending sync** badge, stay visible across list refreshes and restarts, and show **Sync failed** if the server rejects them. Long-press a pending row to discard it. An in-app banner shows when the app is offline and how many transactions are waiting.
-* **Background Auto-Sync**: The queue is replayed automatically when connectivity returns, when the app returns to the foreground, after a short retry following a dropped connection, and via a **Sync now** button. A dropped connection never counts against a transaction; only genuine server rejections trigger exponential backoff.
-* **Idempotent Transaction Sync**: Each transaction carries a client-generated request ID that is reused across network retries and offline replay, so the backend returns the existing transaction instead of creating a duplicate.
-* **Cached Snapshots**: Budget, debt, and profile data is cached locally with a save timestamp and schema version. Caches from an older schema are discarded. While offline the app keeps showing the last saved data and the banner says how old it is (e.g. "You're offline - showing saved data from 3 h ago"; the age is the time the transaction data was last confirmed by the server, or the saved snapshot's time right after a restart).
-* **Safe Offline Sync Ordering**: The offline queue syncs under a concurrency lock (a trigger arriving mid-sync makes it go around again), and auth and profile syncs use generation counters so a superseded response is ignored.
-* **Online-only changes**: Editing or deleting a transaction, debts and repayments, scheduled payments (create / pay / delete), categories, budget limits, the savings rate and onboarding completion need the server and are **not** queued, deliberately: the server applies balance and margin rules to them and "Pay now" creates a transaction, so replaying them later could produce different (wrong) results than the user saw when they made the change. When offline they fail with a clear "You're offline" message (shown as a snackbar; dialogs and the onboarding step stay open so nothing the user typed is lost) rather than succeeding silently or showing a generic error.
-* **Wiring covered by tests**: the banner layout (tab content drops the status-bar inset only while the banner is visible), the sync-on-start / sync-on-app-resume triggers, and the budget/debt refresh after a background sync live in one widget (`OfflineAwareShell`) that is tested without Firebase.
+| Figure | Calculation | Amount (LKR) |
+| --- | --- | ---: |
+| Monthly allowance | Income minus reserved savings | 168,000 |
+| Scheduled payments | Pending expenses due this month | 63,500 |
+| Category budgets | Sum of the month’s category limits | 90,000 |
+| **Unallocated** | **168,000 − 63,500 − 90,000** | **14,500** |
 
-### 🔒 Enterprise-Grade Security
-* **AES-256 Encrypted Storage**: All sensitive credentials and session tokens are encrypted using the hardware-backed Android Keystore via `flutter_secure_storage`.
-* **Network Security Configuration**: Cleartext HTTP traffic is blocked at the OS level, and user-installed CA certificates are rejected to prevent Man-in-the-Middle (MITM) attacks.
-* **Continuous Security Auditing**: The codebase undergoes regular Static (SAST) and Dynamic (DAST) application security testing to ensure compliance with modern secure coding standards.
-* **Client-Side Debouncing**: Form submission guards prevent duplicate requests or burst spam.
-* **Biometric App Lock**: Optional fingerprint or face unlock on app launch, powered by `local_auth`.
-* **Per-User Rate Limiting**: The API allows 60 requests per minute per authenticated user (falling back to IP for unauthenticated requests) and returns `429 Too Many Requests` when exceeded.
-* **Ownership Enforcement**: Devices, scheduled bills, transactions, debts, and categories are scoped to the authenticated user, so one account cannot read or modify another's records.
-* **Zero Log Leakage**: Debug print statements and error traces are strictly restricted to `kDebugMode`.
+The [budget service](backend/src/main/java/com/manager/money_manager/service/BudgetService.java) sets either result to zero if the calculation is negative. **Unallocated** tells you how much you can still assign. **Total spent** on the dashboard measures recorded expenses. For example, recording a fare counts toward **Transport** spending without changing the limit you allocated to Transport.
 
-### ✉️ Email Verification
-* **Signed in straight away**: Creating an account signs the user in and opens the app.
-* **Dismissible reminder**: A banner asks them to open the link sent to their address. It can be dismissed for the session. When the app returns to the foreground it checks whether the address is verified, and the banner goes away on its own once it is.
+## Everyday use
 
-### 📱 Alerts on Every Signed-In Phone
-* Each installation registers its own push token. Budget, bill, and debt alerts are delivered to every phone still signed in to the account.
-* **Sign-out forgets that phone only.** Other devices keep receiving alerts. Sign-out tells the API to drop this phone’s token before the session ends. If the server cannot be reached, the app invalidates the token at Firebase, so a later delivery fails and the backend drops the device.
+- **Dashboard.** Review spending, income, net cash flow and recent expenses. Tap **+** in the header to record a transaction, schedule a payment, create a category or open loans and debts.
+- **Income and savings.** Set a default savings rate, adjust it for a particular payment or skip the reservation. Track a savings goal on the dashboard.
+- **Transactions.** Search notes, filter by category or date, and review edits before saving. Days with multiple entries show totals by payment method.
+- **Budgets.** Set a monthly limit for each category. The backend can send alerts when spending reaches 90% of a limit or exceeds it.
+- **Bills and loans.** Schedule one-time or recurring payments, get reminders and use **Pay now** to record an expense. Track money borrowed or lent and log partial or full repayments.
+- **Analytics and Lifetime.** Compare monthly or weekly spending, review the category breakdown and track cumulative savings and milestones.
+- **Profile.** Manage appearance, optional biometric locking and notifications. Reopen the five-step app tour at any time.
 
----
+## Architecture
 
-## 🏗️ System Architecture
+| Component | Implementation |
+| --- | --- |
+| [Android client](mobile/README.md) | Flutter and Dart, Provider, Material 3, Manrope and `fl_chart` |
+| [On-device data](mobile/lib/services/) | `flutter_secure_storage` for the transaction queue and cached snapshots, plus local preferences for appearance |
+| [REST API](backend/src/main/java/com/manager/money_manager/) | Java 21, Spring Boot 4, Spring Data JPA and Bucket4j |
+| [Database](backend/src/main/resources/db/migration/) | PostgreSQL on Supabase with Flyway migrations |
+| Identity and reminders | Firebase Authentication, Spring scheduled jobs and Firebase Cloud Messaging (FCM) |
+| Build and deployment | [GitHub Actions](.github/workflows/deploy.yml) for tests, screenshots and the beta APK. [Render](render.yaml) runs the [Docker image](Dockerfile). |
 
-Aureli utilizes a decoupled, cloud-hosted client-server architecture:
+The app sends a Firebase ID token with API calls. Each installation registers its own FCM token, so signing out on one phone leaves other phones registered. [Bill reminders](backend/src/main/java/com/manager/money_manager/service/ScheduledPaymentReminderScheduler.java) and [debt reminders](backend/src/main/java/com/manager/money_manager/service/DebtReminderScheduler.java) run on the server.
 
-```
-┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                       Aureli Ecosystem                                           │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+## Try the Android beta
 
-                                    ┌─────────────────────────────┐
-                                    │     Firebase Auth & FCM     │
-                                    │  • ID Token Issuance        │
-                                    │  • Push Delivery Service    │
-                                    └──────────────┬──────────────┘
-                                                   │
-                         Firebase ID Token         │  FCM Device Token & Push
-                         Authentication            │  Notification Trigger
-                                │                  │
-                                ▼                  ▼
-┌──────────────────────────────────────┐       HTTPS REST       ┌──────────────────────────────────┐
-│             Flutter App              │ ─────────────────────> │      Spring Boot REST API        │
-│          (Android / iOS)             │   (Bearer JWT Token)   │       (Java 21 on Render)        │
-│                                      │                        │                                  │
-│  • System, Light & Dark Theming      │                        │  • Security Filter (Admin SDK)   │
-│  • Provider State Architecture       │                        │  • Savings & Budget Calculator   │
-│  • Live Cloud API (Render Hosted)    │                        │  • Scheduled Cron Jobs (Worker)  │
-│  • AES-256 Secure Local Storage      │                        │  • JPA / Hibernate Repositories  │
-└──────────────────────────────────────┘                        └─────────────────┬────────────────┘
-                                                                                  │
-                                                                                  │ JDBC Connection
-                                                                                  │ (Transaction Pooler)
-                                                                                  ▼
-                                                                ┌──────────────────────────────────┐
-                                                                │      Supabase PostgreSQL         │
-                                                                │                                  │
-                                                                │  • Users & Savings Rate Config   │
-                                                                │  • Transactions & Categories     │
-                                                                │  • Scheduled Bills & Reminders   │
-                                                                │  • Category Budgets & Alerts     │
-                                                                │  • Devices (one push token each) │
-                                                                └──────────────────────────────────┘
-```
+1. Open a successful [build on the main branch](https://github.com/ashmax77/Aureli/actions/workflows/deploy.yml?query=branch%3Amain) while signed in to GitHub. Download the `aureli-beta-release-apk` artifact, extract it and open the APK on Android. The [shared download folder](https://drive.google.com/drive/folders/1OTwGT3gSSXr88C7w3BFZ7BmCxCS5ybGS) is another distribution channel and may contain an older build.
+2. Sign in online and finish setup. Choose a savings rate and set category limits.
+3. To try offline sync, load the current month, switch on airplane mode and add an expense with **Transactions → +**. Check the pending entry, reconnect and confirm it appears only once after syncing.
 
----
+> **Before reinstalling a beta**, check that every pending entry has synced. Android may require an uninstall if two builds use different signing certificates. Uninstalling removes the local queue.
 
-## 💻 Tech Stack
+For a visual tour without installation, download `aureli-ui-preview` from the same workflow. Each run retains the demo screenshots for 7 days and the beta APK for 14 days.
 
-| Domain | Technology | Description |
-| :--- | :--- | :--- |
-| **Mobile Client** | **Flutter 3.x / Dart 3.x** | Native Android application with cross-platform architecture. |
-| **State Management** | **Provider** | Reactive, scalable state management across the app. |
-| **Mobile UI** | **Material 3, Manrope, design tokens** | System, light, and dark. Canvas, panel, and glass surfaces. Ledger-style amounts. |
-| **Charts** | **fl_chart** | Smooth vector graphics for financial trends and category breakdowns. |
-| **Local Security** | **FlutterSecureStorage** | AES-256 hardware-backed encryption via Android Keystore. |
-| **Backend Framework** | **Spring Boot 4.x (Java 21)** | Enterprise-grade REST microservice hosted live 24/7 on Render. |
-| **Database** | **PostgreSQL (Supabase)** | Cloud PostgreSQL database with high-performance connection pooling. |
-| **Schema Migrations** | **Flyway** | Versioned SQL migrations (RLS policies, debt tables, indexes, lifetime stats, transaction idempotency). |
-| **Rate Limiting** | **Bucket4j** | Per-user request throttling (60 requests/minute). |
-| **Biometric Lock** | **local_auth** | Optional fingerprint / face unlock for the app. |
-| **Authentication** | **Firebase Auth** | Industry-standard authentication and token lifecycle handling. |
-| **Push Notifications** | **Firebase Cloud Messaging (FCM)** | Automated push alerts for due bills, debt reminders, and budget warnings. |
-| **CI/CD & Security** | **GitHub Actions** | Build & test pipeline, beta release, GitGuardian secret scanning, and weekly DevSecOps scans. |
+## Local development
 
----
+### Start the API and PostgreSQL
 
-
-All requests require the authorization header:  
-`Authorization: Bearer <FIREBASE_ID_TOKEN>`
-
-Requests are rate limited to **60 per minute** per user. Exceeding the limit returns `429 Too Many Requests`.
-
-### 👤 Users & Settings (`/api/v1`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/me` | Retrieve authenticated user profile and settings. |
-| `PATCH` | `/api/v1/me/savings-rate` | Update monthly savings target percentage (between $5.0\%$ and $20.0\%$). |
-| `PATCH` | `/api/v1/me/onboarding` | Mark onboarding wizard completion status. |
-| `PATCH` | `/api/v1/me/fcm-token` | Register or refresh this phone’s FCM push token. One row per device, so several phones can stay signed in. |
-| `POST` | `/api/v1/me/fcm-token/unregister` | Forget this phone’s push token on sign-out. Other devices are left alone. Returns `204`. |
-
-### 🏷️ Categories (`/api/v1/categories`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/categories` | List all default and custom user categories. |
-| `POST` | `/api/v1/categories` | Create a new custom category (`name`, `type`, `color`, `icon`). |
-| `GET` | `/api/v1/categories/{id}` | Retrieve details of a specific category. |
-| `PUT` | `/api/v1/categories/{id}` | Update an existing category. |
-| `DELETE`| `/api/v1/categories/{id}` | Delete a custom category. |
-
-### 📊 Budgets & Financial Summary (`/api/v1/budgets`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/budgets/summary` | Fetch month financial breakdown: Spendable Allowance, Reserved Savings, Cumulative Savings Vault, Category Limits, and alert states. |
-| `GET` | `/api/v1/budgets/dashboard-summary` | Aggregate for the Home dashboard: income, expenses, net cash flow, previous-month expenses, spendable allowance, category budgets, and cash / card / bank transfer expense split. |
-| `POST` | `/api/v1/budgets` | Set or update a spending limit for a specific category. |
-
-### 💳 Transactions (`/api/v1/transactions`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/transactions` | Query paginated transactions with optional filters (`startDate`, `endDate`, `categoryId`, `search`). |
-| `POST` | `/api/v1/transactions` | Record a new income or expense transaction. Include a unique `clientRequestId`; reusing it for retries safely returns the original transaction. |
-| `GET` | `/api/v1/transactions/export` | Download filtered transactions as `transactions.csv` (same filters as the list endpoint). Returns `413 Payload Too Large` above 5,000 rows. |
-| `GET` | `/api/v1/transactions/{id}` | Get transaction details. |
-| `PUT` | `/api/v1/transactions/{id}` | Update an existing transaction. |
-| `DELETE`| `/api/v1/transactions/{id}` | Delete a transaction. |
-
-For transaction creation, `clientRequestId` is scoped to the authenticated user and should remain unchanged when a request is retried or moved into the offline queue. The backend enforces this uniqueness at the database level.
-
-### ⏰ Scheduled Bills (`/api/v1/scheduled-transactions`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/scheduled-transactions` | List all upcoming and paid scheduled commitments. |
-| `POST` | `/api/v1/scheduled-transactions` | Schedule a new bill (`ONCE`, `WEEKLY`, `MONTHLY`, `YEARLY`). |
-| `PUT` | `/api/v1/scheduled-transactions/{id}` | Update scheduled bill details or due date. |
-| `DELETE`| `/api/v1/scheduled-transactions/{id}` | Cancel/delete a scheduled bill. |
-| `POST` | `/api/v1/scheduled-transactions/{id}/pay` | **1-Tap Pay Now**: Logs payment to expenses and advances recurring schedule. |
-
-### 🤝 Debts & Receivables (`/api/v1/debts`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/debts/summary` | Total lent (receivables), total borrowed (liabilities), net debt position, active counts, and overdue count. |
-| `GET` | `/api/v1/debts` | List debts, optionally filtered by `type` (`BORROWED`, `LENT`) and `status` (`ACTIVE`, `SETTLED`, `OVERDUE`, `CANCELLED`). |
-| `POST` | `/api/v1/debts` | Create a new borrowed or lent debt record. |
-| `GET` | `/api/v1/debts/{id}` | Get debt details and repayment history. |
-| `PUT` | `/api/v1/debts/{id}` | Update a debt record. |
-| `POST` | `/api/v1/debts/{id}/repayments` | Record a repayment against a debt. |
-| `DELETE`| `/api/v1/debts/{id}` | Delete a debt record. |
-
-### 🏆 Lifetime Milestones (`/api/v1/lifetime`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/lifetime/stats` | Cumulative lifetime financial statistics. Optional `year` query parameter narrows the result. |
-| `GET` | `/api/v1/lifetime/achievements` | List achievements with their description, unlock status, and unlock date. |
-
-### 📈 Charts & Trends (`/api/v1/charts`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/charts/monthly-trends` | Get historical spending trends for the last $N$ months. |
-| `GET` | `/api/v1/charts/category-breakdown` | Get category spending distribution for charts. |
-
-### 🔔 Notifications (`/api/v1/notifications`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/v1/notifications` | Fetch notification inbox history. |
-| `GET` | `/api/v1/notifications/unread-count`| Get unread notifications counter for badge display. |
-| `POST` | `/api/v1/notifications/mark-read` | Mark all notifications as read. |
-
-### 🩺 System (`/api/v1`)
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/api/health` | Healthcheck endpoint returning server uptime status. Public, not rate limited. |
-
----
-
-## 📲 How to Install the App on an Android Phone
-
-> **Note**: The backend is already hosted and running live on Render. You do **not** need to set up, configure, or host any backend servers or databases. The app connects directly to the cloud backend out of the box.
-
-### Step 1: Download from Google Drive
-The `app-release.apk` is hosted on Google Drive. Anyone with the link can download it.
-1. Open the [download link](https://drive.google.com/drive/folders/1OTwGT3gSSXr88C7w3BFZ7BmCxCS5ybGS) on your Android phone.
-2. Tap on the `app-release.apk` file to download it to your device.
-
----
-
-### Step 2: Install the App
-1. Once downloaded, tap on the `app-release.apk` file from your notification panel or the **Downloads** folder.
-2. If Android displays **"For your security, your phone is not allowed to install unknown apps from this source"**:
-   - Tap **Settings** in the prompt.
-   - Toggle **Allow from this source** to **ON**.
-   - Return to the installer and tap **Install**.
-3. Tap **Open** to launch Aureli!
-
----
-
-### Step 3: Mark Your Transactions Effectively
-1. Open **Aureli** and tap **Sign Up** to create an account (or **Log In** if you already have one).
-2. Complete the quick initial onboarding setup to configure your monthly income, savings preference, and category budgets.
-3. Start marking your transactions and managing your wealth effectively!
-
----
-
-## 🛠️ Local Development
-
-Release builds talk to the API on Render. To run the API on your own machine, use the Compose file in `backend/`. It starts a throwaway Postgres 16 and the API on this computer. It does not connect to Supabase or the production database.
+Install Docker with Compose. Set `FIREBASE_KEY_FILE` to the absolute path of a Firebase Admin service account JSON file outside the repository. Use a Firebase project that matches the Android client.
 
 ```bash
 cd backend
-docker compose up --build -d    # API on http://127.0.0.1:8080
+export FIREBASE_KEY_FILE=/absolute/path/to/firebase-admin.json
+docker compose up --build -d
 docker compose logs -f api
-docker compose down -v          # stop and wipe the local database
 ```
 
-Postgres is published on `127.0.0.1:55441` (database `aureli`, user `postgres`, password `localdev`). The API reads a Firebase service-account JSON so it can check sign-in tokens. That file is gitignored. Point Compose at it with `FIREBASE_KEY_FILE` if it is not in the default path next to the Compose file, and it is mounted read-only.
+[Compose](backend/docker-compose.yml) mounts the key read-only. It runs a separate PostgreSQL 16 database at `127.0.0.1:55441` and the API at `http://127.0.0.1:8080`. Check `GET /api/health` once the API starts. Run `docker compose down` from `backend/` to stop the stack and keep its database volume.
 
-Point the app at the local API:
+### Run the Android app
+
+From the repository root, put the matching Firebase Android configuration in `mobile/android/app/google-services.json`. Connect an Android device with USB debugging enabled, then run the following commands.
 
 ```bash
 cd mobile
+flutter pub get
+adb reverse tcp:8080 tcp:8080
 flutter run --dart-define=BASE_URL=http://localhost:8080/api/v1
 ```
 
-On a phone attached over USB, `adb reverse tcp:8080 tcp:8080` makes `localhost:8080` on the phone reach the API on the computer. Sign-in still uses the real Firebase project.
+Omit the `BASE_URL` override to use the hosted API. See the [mobile guide](mobile/README.md) for Flutter versions, theme components and screenshot generation.
 
-The app’s layout, design system, and tests are in [`mobile/README.md`](mobile/README.md).
+### Reproduce the retry tests
+
+Run each block from the repository root. The Java test uses JDK 21 and the Maven wrapper. Both tests use simulated dependencies.
+
+```bash
+cd mobile
+flutter pub get
+flutter test test/offline_sync_test.dart --plain-name "a response lost after the server committed does not create a duplicate"
+```
+
+```bash
+cd backend
+sh mvnw -Dtest=TransactionServiceTest#createTransaction_replayWithSameClientRequestId_returnsExistingTransaction test
+```
+
+## API reference
+
+Requests under `/api/v1` use `Authorization: Bearer <FIREBASE_ID_TOKEN>`. The [rate limiter](backend/src/main/java/com/manager/money_manager/filter/RateLimitFilter.java) uses a 60-request bucket per user with a refill rate of 60 per minute and falls back to the client IP. On `429 Too Many Requests`, check the `Retry-After` header before retrying.
+
+`GET /api/health` is public and exempt from the rate limit.
+
+<details>
+<summary>View endpoints grouped by feature</summary>
+
+All paths below are relative to `/api/v1`. See the [controllers](backend/src/main/java/com/manager/money_manager/controller/) for request and response types.
+
+### Account and notifications
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/me` | Load the signed-in user’s profile and settings. |
+| PATCH | `/me/savings-rate` | Set the default savings rate from 5% to 20%. |
+| PATCH | `/me/onboarding` | Mark setup complete. |
+| PATCH | `/me/fcm-token` | Register or refresh a device’s push token. |
+| POST | `/me/fcm-token/unregister` | Remove that device’s token on sign-out. Returns 204. |
+| GET | `/notifications` | Read the notification inbox. |
+| GET | `/notifications/unread-count` | Get the unread count. |
+| POST | `/notifications/mark-read` | Mark notifications as read. |
+
+### Transactions
+
+The list and CSV export support `type`, `categoryId`, `startDate`, `endDate`, `minAmount`, `maxAmount` and `search`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/transactions` | Read a filtered page of transactions. |
+| POST | `/transactions` | Create an entry. Reuse its `clientRequestId` for retries. A successful create or replay returns 201 with the saved row. |
+| GET | `/transactions/export` | Export up to 5,000 filtered rows as CSV. Larger results return 413. |
+| GET | `/transactions/{id}` | Get one entry. |
+| PUT | `/transactions/{id}` | Edit an entry. |
+| DELETE | `/transactions/{id}` | Delete an entry. |
+
+### Categories and budgets
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/categories` | List categories. |
+| POST | `/categories` | Create a category using `name`, `type`, `colorKey` and `iconKey`. |
+| GET | `/categories/{id}` | Get one category. |
+| PUT | `/categories/{id}` | Update a category. |
+| DELETE | `/categories/{id}` | Delete a category. |
+| GET | `/budgets/summary` | Read monthly limits, spending, savings, scheduled payments and allocations. |
+| GET | `/budgets/dashboard-summary` | Read the dashboard totals, month comparison and payment-method breakdown. |
+| POST | `/budgets` | Set or update a category limit. |
+
+### Scheduled payments and debts
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/scheduled-transactions` | List payments, optionally filtered by `status`. |
+| POST | `/scheduled-transactions` | Schedule a one-time, weekly, monthly or yearly payment. |
+| PUT | `/scheduled-transactions/{id}` | Edit a scheduled payment. |
+| DELETE | `/scheduled-transactions/{id}` | Remove a scheduled payment. |
+| POST | `/scheduled-transactions/{id}/pay` | Record a payment and advance a recurring schedule. |
+| GET | `/debts/summary` | Get totals lent and borrowed, net position, active counts and overdue count. |
+| GET | `/debts` | List loans and debts, optionally filtered by `type` or `status`. |
+| POST | `/debts` | Record money borrowed or lent. |
+| GET | `/debts/{id}` | View details and repayment history. |
+| PUT | `/debts/{id}` | Update a loan or debt. |
+| POST | `/debts/{id}/repayments` | Record a repayment. |
+| DELETE | `/debts/{id}` | Delete a loan or debt. |
+
+### Analytics and milestones
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/lifetime/stats` | Read account totals with an optional `year` filter. |
+| GET | `/lifetime/achievements` | List milestones and unlock dates. |
+| GET | `/charts/monthly-trends` | Compare recent months. The default `limit` is six. |
+| GET | `/charts/category-breakdown` | Compare categories for a chosen `month` and `year`. |
+
+</details>
