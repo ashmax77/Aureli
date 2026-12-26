@@ -119,7 +119,7 @@ class _DemoApi extends FakeServerApi {
           (109, 640.0, 'EXPENSE', 2, 'Transport', 'CASH', 'Ride share', 2),
           (110, 3100.0, 'EXPENSE', 1, 'Food & Dining', 'CASH', 'Lunch & coffee', 1),
           (111, 2300.0, 'EXPENSE', 1, 'Food & Dining', 'CASH', 'Takeaway', 0),
-        ])
+        ].reversed)
           {
             'id': t.$1,
             'amount': t.$2,
@@ -152,7 +152,7 @@ class _DemoApi extends FakeServerApi {
         'cashExpenses': 17630.5,
         'bankTransferExpenses': 94820.25,
         'categoryBudgets': [
-          {'categoryId': 1, 'categoryName': 'Food & Dining', 'budgetLimit': 20000.0, 'currentSpend': 15690.5, 'alertState': 'NEARING', 'transactionCount': 4},
+          {'categoryId': 1, 'categoryName': 'Food & Dining', 'budgetLimit': 20000.0, 'currentSpend': 15690.5, 'alertState': 'NORMAL', 'transactionCount': 4},
           {'categoryId': 2, 'categoryName': 'Transport', 'budgetLimit': 5000.0, 'currentSpend': 1890.0, 'alertState': 'NORMAL', 'transactionCount': 2},
           {'categoryId': 4, 'categoryName': 'Utilities', 'budgetLimit': 6000.0, 'currentSpend': 6320.75, 'alertState': 'EXCEEDED', 'transactionCount': 1},
           {'categoryId': 5, 'categoryName': 'Shopping', 'budgetLimit': 25000.0, 'currentSpend': 14990.0, 'alertState': 'NORMAL', 'transactionCount': 1},
@@ -252,6 +252,10 @@ Future<void> _mount(WidgetTester tester, Widget home, ThemeMode mode,
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
 
+  SharedPreferences.setMockInitialValues({
+    'has_seen_tutorial_user-1': true,
+    'aureli_theme_mode': mode.name,
+  });
   final gateway = _Gateway(signedIn: signedIn);
   final api = _DemoApi();
   await tester.pumpWidget(
@@ -298,7 +302,8 @@ Future<void> _loadFonts() async {
   }
   await manrope.load();
 
-  final root = Platform.environment['FLUTTER_ROOT'] ?? r'C:\Users\Ashen\AppData\Local\flutter';
+  final root = Platform.environment['FLUTTER_ROOT'] ??
+      File(Platform.resolvedExecutable).parent.parent.parent.parent.path;
   final icons = FontLoader('MaterialIcons')
     ..addFont(bytes('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'));
   await icons.load();
@@ -307,9 +312,8 @@ Future<void> _loadFonts() async {
 void main() {
   setUpAll(() async {
     if (!_enabled) return;
-    await _loadFonts();
-    // The home screen reads FirebaseMessaging.instance when it is created.
     TestWidgetsFlutterBinding.ensureInitialized();
+    await _loadFonts();
     setupFirebaseCoreMocks();
     await Firebase.initializeApp();
   });

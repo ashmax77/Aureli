@@ -133,7 +133,7 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
     });
 
-    testWidgets('glass and hero blur what is behind them', (tester) async {
+    testWidgets('summary and floating surfaces do not blur financial data', (tester) async {
       await tester.pumpWidget(_host(const Column(children: [
         GlassCard(variant: GlassVariant.glass, child: Text('a')),
         GlassCard(
@@ -141,7 +141,7 @@ void main() {
             tint: Color(0xFF34C79F),
             child: Text('b')),
       ])));
-      expect(find.byType(BackdropFilter), findsNWidgets(2));
+      expect(find.byType(BackdropFilter), findsNothing);
     });
 
     testWidgets('radii come from the scale', (tester) async {
@@ -231,10 +231,17 @@ void main() {
       return p;
     }
 
-    test('follows the system until the user picks one', () async {
-      final p = await loaded();
-      expect(p.themeMode, ThemeMode.system);
-      expect(p.followsSystem, isTrue);
+    test('dark from the first frame when there is no stored preference', () async {
+      final p = ThemeProvider();
+      expect(p.themeMode, ThemeMode.dark);
+      await pumpEventQueue();
+      expect(p.isDarkMode, isTrue);
+      expect(p.followsSystem, isFalse);
+    });
+
+    test('an unrecognised saved value also falls back to dark', () async {
+      SharedPreferences.setMockInitialValues({'aureli_theme_mode': 'invalid'});
+      expect((await loaded()).themeMode, ThemeMode.dark);
     });
 
     test('a previously saved choice is kept', () async {
@@ -257,6 +264,7 @@ void main() {
 
     test('toggling while following the system flips what is on screen', () async {
       var p = await loaded();
+      await p.setThemeMode(ThemeMode.system);
       await p.toggleTheme(Brightness.dark);
       expect(p.themeMode, ThemeMode.light);
 

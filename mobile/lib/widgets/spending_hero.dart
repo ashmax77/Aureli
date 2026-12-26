@@ -4,7 +4,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import '../theme/app_tokens.dart';
 import 'glass_card.dart';
-import 'meter_bar.dart';
 import 'money_text.dart';
 
 /// Where this month's spending stands against the budget.
@@ -46,9 +45,7 @@ enum BudgetState {
       };
 }
 
-/// The dashboard's headline card: what has been spent this month, how that sits against
-/// the budget, and the month's cash flow. It is the one glass surface on the screen and
-/// its tint follows [BudgetState], so a glance says whether to worry.
+/// Spending, budget usage and cash flow for the selected month.
 class SpendingHero extends StatelessWidget {
   const SpendingHero({
     super.key,
@@ -59,6 +56,7 @@ class SpendingHero extends StatelessWidget {
     required this.cashSpent,
     required this.bankSpent,
     this.budget,
+    this.spendable,
     this.previousSpent = 0,
     this.previousMonthLabel,
     this.onTap,
@@ -77,6 +75,7 @@ class SpendingHero extends StatelessWidget {
 
   /// The total of the category budgets, if any are set.
   final double? budget;
+  final double? spendable;
 
   /// Last month's spending, for the comparison line (hidden when zero).
   final double previousSpent;
@@ -98,6 +97,9 @@ class SpendingHero extends StatelessWidget {
           ', ${(ratio * 100).round()} percent of the budget, ${state.label}');
     }
 
+    semantics.write('. Income LKR ${formatAmount(income)}. Net cash flow LKR ${formatAmount(netCashFlow)}.');
+    if (spendable != null) semantics.write(' Available LKR ${formatAmount(spendable!)}.');
+
     return Semantics(
       container: true,
       button: onTap != null,
@@ -112,21 +114,22 @@ class SpendingHero extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpace.xl),
           child: ExcludeSemantics(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // A Wrap, so on a narrow screen the pill drops below the title
-                // instead of squeezing it.
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.sm,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    Text(
-                      'Spent in $monthLabel',
-                      style: AppText.bodySmall.copyWith(color: t.inkSecondary),
+                    Text('Total spent', style: AppText.body.copyWith(color: t.inkSecondary)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(state.label, style: AppText.label.copyWith(color: accent)),
+                        if (onTap != null) Icon(Icons.chevron_right_rounded, color: accent, size: 17),
+                      ],
                     ),
-                    _StatePill(state: state),
                   ],
                 ),
                 const SizedBox(height: AppSpace.sm),
@@ -135,9 +138,23 @@ class SpendingHero extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Money(spent, style: AppText.hero),
                 ),
+                if (previousSpent > 0 && previousMonthLabel != null) ...[
+                  const SizedBox(height: AppSpace.xs),
+                  _Comparison(
+                    spent: spent,
+                    previous: previousSpent,
+                    previousMonthLabel: previousMonthLabel!,
+                  ),
+                ],
                 if (hasBudget) ...[
                   const SizedBox(height: AppSpace.lg),
-                  MeterBar(ratio: ratio, color: accent),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 23,
+                    child: CustomPaint(painter: _BudgetScale(
+                      ratio, t.emerald, t.hairline, accent,
+                    )),
+                  ),
                   const SizedBox(height: AppSpace.sm),
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -182,14 +199,6 @@ class SpendingHero extends StatelessWidget {
                     ],
                   ),
                 ],
-                if (previousSpent > 0 && previousMonthLabel != null) ...[
-                  const SizedBox(height: AppSpace.md),
-                  _Comparison(
-                    spent: spent,
-                    previous: previousSpent,
-                    previousMonthLabel: previousMonthLabel!,
-                  ),
-                ],
                 const SizedBox(height: AppSpace.lg),
                 Divider(height: 1, color: t.hairline),
                 const SizedBox(height: AppSpace.lg),
@@ -213,16 +222,21 @@ class SpendingHero extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.lg),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                        child: _Stat(label: 'Paid in cash', amount: cashSpent)),
-                    Expanded(
-                        child: _Stat(label: 'Paid by bank', amount: bankSpent)),
-                  ],
-                ),
+                if (spendable != null) ...[
+                  const SizedBox(height: 15),
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Text('Available to spend', style: AppText.bodySmall.copyWith(color: t.inkSecondary)),
+                      Money(spendable!, tone: spendable! < 0 ? MoneyTone.negative : MoneyTone.neutral),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -232,33 +246,37 @@ class SpendingHero extends StatelessWidget {
   }
 }
 
-class _StatePill extends StatelessWidget {
-  const _StatePill({required this.state});
-  final BudgetState state;
+/// Each tick is the same share of the larger of spending and budget.
+/// Only the portion beyond the limit turns red.
+class _BudgetScale extends CustomPainter {
+  const _BudgetScale(this.ratio, this.normal, this.track, this.status);
+  final double ratio;
+  final Color normal;
+  final Color track;
+  final Color status;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final color = state.color(t);
-    return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: AppSpace.sm + 2, vertical: 4),
-      decoration: BoxDecoration(
-        color: state == BudgetState.none
-            ? t.inputFill
-            : t.soft(color, brightness: Theme.of(context).brightness),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(state.icon, size: 14, color: color),
-          const SizedBox(width: 4),
-          Text(state.label, style: AppText.label.copyWith(color: color)),
-        ],
-      ),
-    );
+  void paint(Canvas canvas, Size size) {
+    final count = (size.width / 6).round().clamp(24, 90);
+    final pitch = size.width / count;
+    final limit = ratio > 1 ? 1 / ratio : 1.0;
+    final paint = Paint()
+      ..strokeWidth = pitch * .5
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < count; i++) {
+      final fraction = (i + .5) / count;
+      final x = fraction * size.width;
+      final inset = i % 5 == 0 ? 2.0 : 5.0;
+      paint.color = ratio > 1
+          ? (fraction > limit ? status : normal)
+          : (fraction <= ratio ? status : track);
+      canvas.drawLine(Offset(x, inset), Offset(x, size.height - 2), paint);
+    }
   }
+
+  @override
+  bool shouldRepaint(_BudgetScale old) =>
+      ratio != old.ratio || normal != old.normal || track != old.track || status != old.status;
 }
 
 class _Comparison extends StatelessWidget {
@@ -278,7 +296,7 @@ class _Comparison extends StatelessWidget {
     final diff = (spent - previous) / previous * 100;
     final up = diff > 0.05;
     final down = diff < -0.05;
-    final color = up ? t.coral : (down ? t.emerald : t.inkSecondary);
+    final color = t.inkSecondary;
     final icon = up
         ? Icons.trending_up_rounded
         : (down ? Icons.trending_down_rounded : Icons.trending_flat_rounded);
@@ -330,7 +348,7 @@ class _Stat extends StatelessWidget {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Money(amount,
-              style: AppText.figure, tone: tone, showPlus: showPlus),
+              style: AppText.figure.copyWith(fontSize: 16), tone: tone, showPlus: showPlus),
         ),
       ],
     );

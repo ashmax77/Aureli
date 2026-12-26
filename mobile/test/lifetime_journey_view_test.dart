@@ -61,7 +61,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('100,000'), findsOneWidget);
+    expect(find.textContaining('100,000', findRichText: true), findsOneWidget);
     expect(api.calls.where((c) => c == '/lifetime/stats').length, 2);
   });
 }

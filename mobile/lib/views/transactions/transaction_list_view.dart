@@ -14,7 +14,7 @@ import '../../models/transaction_model.dart';
 import '../dashboard/dashboard_view.dart';
 import '../../widgets/svg_icons.dart';
 import '../../widgets/pending_sync_badge.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import '../../widgets/month_heading.dart';
 
 class TransactionListView extends StatefulWidget {
   const TransactionListView({super.key});
@@ -66,7 +66,7 @@ class _TransactionListViewState extends State<TransactionListView> {
           children: [
             ListTile(
               title: Text(
-                t.note ?? t.category.name,
+                (t.note?.trim().isNotEmpty ?? false) ? t.note! : t.category.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -184,6 +184,7 @@ class _TransactionListViewState extends State<TransactionListView> {
   void _onSearchChanged(String query) {
     final provider = Provider.of<TransactionProvider>(context, listen: false);
     _searchDebounce?.cancel();
+    setState(() {});
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) {
         provider.searchQuery = query;
@@ -281,7 +282,7 @@ class _TransactionListViewState extends State<TransactionListView> {
         ),
     ];
     return Padding(
-      padding: const EdgeInsets.only(left: 20, right: 20, top: 18, bottom: 4),
+      padding: const EdgeInsets.only(left: 20, right: 20, top: 22, bottom: 2),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -290,7 +291,7 @@ class _TransactionListViewState extends State<TransactionListView> {
         children: [
           Text(
             item.heading,
-            style: AppText.label.copyWith(fontSize: 13, color: t.inkSecondary),
+            style: AppText.label.copyWith(fontSize: 13, color: t.inkMuted),
           ),
           if (totals.isNotEmpty)
             Wrap(spacing: AppSpace.md, runSpacing: 2, children: totals),
@@ -413,8 +414,6 @@ class _TransactionListViewState extends State<TransactionListView> {
       }
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -422,37 +421,14 @@ class _TransactionListViewState extends State<TransactionListView> {
       ),
       body: Column(
         children: [
-          // Month Selector Navigator
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  icon: Icon(
-                    Icons.chevron_left_rounded,
-                    color: _canGoToPreviousMonth()
-                        ? (context.iconSecondary)
-                        : (context.divider),
-                  ),
-                  onPressed:
-                      _canGoToPreviousMonth() ? () => _changeMonth(-1) : null,
-                ),
-                Text(
-                  monthName,
-                  style: AppText.title1.copyWith(fontSize: 18, color: context.textPrimary),
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.chevron_right_rounded,
-                    color: context.iconSecondary,
-                  ),
-                  onPressed: () => _changeMonth(1),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.screen),
+            child: MonthHeading(
+              label: monthName,
+              previous: _canGoToPreviousMonth() ? () => _changeMonth(-1) : null,
+              next: () => _changeMonth(1),
             ),
           ),
-
           // Search box & Filters
           Padding(
             padding: EdgeInsets.symmetric(
@@ -467,7 +443,7 @@ class _TransactionListViewState extends State<TransactionListView> {
                     onChanged: _onSearchChanged,
                     style: TextStyle(color: context.textPrimary),
                     decoration: InputDecoration(
-                      hintText: "Search note keywords...",
+                      hintText: "Search notes",
                       hintStyle: TextStyle(
                           color: context.tokens.inkMuted),
                       prefixIcon: Icon(
@@ -497,8 +473,9 @@ class _TransactionListViewState extends State<TransactionListView> {
                 ),
                 SizedBox(width: 8),
                 IconButton(
-                  icon: Icon(Icons.filter_list_rounded,
-                      color: context.iconSecondary),
+                  icon: Icon(Icons.tune_rounded,
+                      color: transactionProvider.hasActiveFilters
+                          ? context.tokens.emerald : context.iconSecondary),
                   onPressed: _showFilterSheet,
                   tooltip: "Filters",
                 ),
@@ -579,10 +556,7 @@ class _TransactionListViewState extends State<TransactionListView> {
 
                           final item = listItems[index];
                           if (item is HeaderItem) {
-                            return _buildDateHeader(item)
-                                .animate()
-                                .fade(duration: 400.ms)
-                                .slideX(begin: -0.05);
+                            return _buildDateHeader(item);
                           }
 
                           final t = (item as TransactionItem).transaction;
@@ -610,26 +584,17 @@ class _TransactionListViewState extends State<TransactionListView> {
                                 ? () => _confirmDiscardPending(t)
                                 : null,
                             child: Container(
-                            margin: EdgeInsets.symmetric(
-                              horizontal: 20.0,
-                              vertical: 6.0,
-                            ),
-                            padding: EdgeInsets.all(14.0),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? context.tokens.inputFill
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: context.tokens.hairline,
+                              margin: const EdgeInsets.symmetric(horizontal: 20),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              decoration: BoxDecoration(
+                                border: Border(bottom: BorderSide(color: context.divider)),
                               ),
-                            ),
                             child: Row(
                               children: [
                                 CircleAvatar(
                                   radius: 18,
                                   backgroundColor:
-                                      t.category.color.withValues(alpha: 0.2),
+                                      context.tokens.inputFill,
                                   child: AppSvgIcons.getCategorySvg(
                                     t.category.iconKey,
                                     t.category.name,
@@ -644,17 +609,17 @@ class _TransactionListViewState extends State<TransactionListView> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        t.note ?? t.category.name,
-                                        maxLines: 1,
+                                        (t.note?.trim().isNotEmpty ?? false) ? t.note! : t.category.name,
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: AppText.body.copyWith(fontSize: 15, fontWeight: FontWeight.bold, color: context.textPrimary),
+                                        style: AppText.body.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: context.textPrimary),
                                       ),
                                       SizedBox(height: 3),
                                       Text(
                                         subtitleStr,
-                                        maxLines: 1,
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: AppText.label.copyWith(color: context.tokens.inkMuted),
+                                        style: AppText.caption.copyWith(color: context.tokens.inkMuted),
                                       ),
                                       if (t.isPending) ...[
                                         const SizedBox(height: 3),
@@ -664,21 +629,22 @@ class _TransactionListViewState extends State<TransactionListView> {
                                   ),
                                 ),
                                 SizedBox(width: 12),
-                                Flexible(
-                                  child: Money(
-                                    isExpense ? -t.amount : t.amount,
-                                    tone: MoneyTone.bySign,
-                                    showPlus: true,
-                                    textAlign: TextAlign.right,
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .34),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Money(
+                                      isExpense ? -t.amount : t.amount,
+                                      tone: isExpense ? MoneyTone.neutral : MoneyTone.positive,
+                                      showPlus: true,
+                                      textAlign: TextAlign.right,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                             ),
-                          )
-                              .animate(delay: (index % 5 * 15).ms)
-                              .fade(duration: 300.ms)
-                              .slideY(begin: 0.1);
+                          );
                         },
                       ),
             ),
@@ -687,10 +653,7 @@ class _TransactionListViewState extends State<TransactionListView> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddTransactionSheet(context),
-        backgroundColor: context.tokens.brand, // Emerald
-        foregroundColor: context.textPrimary,
-        elevation: 6,
-        shape: const CircleBorder(),
+        tooltip: 'Add transaction',
         child: Icon(Icons.add_rounded, size: 28),
       ),
     );

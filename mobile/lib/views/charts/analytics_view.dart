@@ -1,3 +1,4 @@
+import '../../widgets/month_heading.dart';
 import '../../theme/app_tokens.dart';
 import '../../widgets/meter_bar.dart';
 import '../../widgets/segment_toggle.dart';
@@ -115,7 +116,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
       tips.add(_AdvisoryTipItem(
         icon: AppSvgIcons.lightbulb(size: 16, color: context.tokens.amber),
         text:
-            "You haven't tracked any expenses this month. Start logging your daily spends to unlock personalized insights.",
+            "No expenses recorded this month.",
       ));
       return tips;
     }
@@ -129,7 +130,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         icon:
             AppSvgIcons.alertTriangle(size: 16, color: context.tokens.amber),
         text:
-            "You have exceeded your budget limits in $exceededCount category(s). Consider postponing non-essential purchases.",
+            "$exceededCount ${exceededCount == 1 ? 'category is' : 'categories are'} over budget.",
       ));
     }
 
@@ -145,7 +146,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         icon:
             AppSvgIcons.alertTriangle(size: 16, color: context.tokens.amber),
         text:
-            "You are nearing the budget limit in $nearExceededCount category(s). Keep a close eye on your spending there.",
+            "$nearExceededCount ${nearExceededCount == 1 ? 'category has' : 'categories have'} used over 80% of the budget.",
       ));
     }
 
@@ -157,14 +158,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
           icon:
               AppSvgIcons.trendingUp(size: 16, color: context.tokens.coral),
           text:
-              "Your monthly spend is LKR ${formatAmount(diff)} higher than last month. Try tracking daily micro-expenses.",
+              "Spending rose by LKR ${formatAmount(diff)} from last month.",
         ));
       } else if (diff < 0) {
         tips.add(_AdvisoryTipItem(
           icon:
               AppSvgIcons.celebration(size: 16, color: context.tokens.emerald),
           text:
-              "Great job! You spent LKR ${formatAmount(diff.abs())} less than last month. Consider moving the surplus to savings.",
+              "Spending fell by LKR ${formatAmount(diff.abs())} from last month.",
         ));
       }
     }
@@ -185,16 +186,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
       tips.add(_AdvisoryTipItem(
         icon: AppSvgIcons.lightbulb(size: 16, color: context.tokens.amber),
         text:
-            "Insight: '${topCategory.categoryName}' makes up $percentage% of your total expenses. Trimming expenses here yields the biggest savings.",
-      ));
-    }
-
-    // Fallback if we only have 1 or 2 tips (to ensure UI looks full)
-    if (tips.length < 2) {
-      tips.add(_AdvisoryTipItem(
-        icon: AppSvgIcons.lightbulb(size: 16, color: context.tokens.amber),
-        text:
-            "Rule of thumb: Aim for the 50/30/20 rule (50% Needs, 30% Wants, 20% Savings) to maintain a healthy budget level.",
+            "${topCategory.categoryName} accounts for $percentage% of total spending.",
       ));
     }
 
@@ -372,6 +364,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         summary?.categoryBudgets.where((b) => b.amountLimit != null).toList() ??
             [];
 
+    final highlights = _generateAdvisoryTips(totalExpenses, prevExpenses, expenseBudgets);
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -388,52 +381,19 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 1. Month selector and the month's total
-                    GlassCard(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 8, horizontal: 8),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            icon: Icon(
-                              Icons.chevron_left_rounded,
-                              color: _canGoToPreviousMonth()
-                                  ? context.tokens.inkSecondary
-                                  : context.tokens.inkFaint,
-                            ),
-                            onPressed: _canGoToPreviousMonth()
-                                ? () => _changeMonth(-1)
-                                : null,
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Text(monthName,
-                                    style: AppText.title2
-                                        .copyWith(color: context.tokens.ink)),
-                                const SizedBox(height: 2),
-                                if (summary != null) ...[
-                                Money(
-                                  totalExpenses,
-                                  style: AppText.title1,
-                                ),
-                                Text('spent this month',
-                                    style: AppText.caption.copyWith(
-                                        color: context.tokens.inkMuted)),
-                                ],
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.chevron_right_rounded,
-                                color: context.tokens.inkSecondary),
-                            onPressed: () => _changeMonth(1),
-                          ),
-                        ],
-                      ),
+                    MonthHeading(
+                      label: monthName,
+                      previous: _canGoToPreviousMonth() ? () => _changeMonth(-1) : null,
+                      next: () => _changeMonth(1),
                     ),
-                    const SizedBox(height: 12),
-
+                    const SizedBox(height: 8),
+                    if (summary != null) ...[
+                      Text('Total spent', style: AppText.body.copyWith(color: context.textSecondary)),
+                      const SizedBox(height: 4),
+                      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                        child: Money(totalExpenses, style: AppText.hero.copyWith(fontSize: 32))),
+                      const SizedBox(height: 20),
+                    ],
                     if (summary == null)
                       Text(
                         budgetProvider.errorMessage ?? 'Loading this month’s summary…',
@@ -852,20 +812,18 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                       ),
                       SizedBox(height: 20),
 
-                      // 6. Advisory Tips Section
+                      if (highlights.isNotEmpty)
                       GlassCard(
                         padding: EdgeInsets.all(20.0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'Tips for this month',
+                              'This month in numbers',
                               style: AppText.title2.copyWith(color: context.textPrimary),
                             ),
                             SizedBox(height: 16),
-                            ..._generateAdvisoryTips(
-                                    totalExpenses, prevExpenses, expenseBudgets)
-                                .map(
+                            ...highlights.map(
                               (tip) => Padding(
                                 padding: EdgeInsets.only(bottom: 12.0),
                                 child: Row(

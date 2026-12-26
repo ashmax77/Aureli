@@ -45,13 +45,15 @@ abstract final class AppTheme {
       dividerColor: t.hairline,
       dividerTheme: DividerThemeData(color: t.hairline, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: t.canvas,
+        titleSpacing: AppSpace.screen,
+        toolbarHeight: 60,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         foregroundColor: t.ink,
-        titleTextStyle: AppText.title1.copyWith(color: t.ink),
+        titleTextStyle: AppText.title1.copyWith(color: t.ink, fontSize: 22),
         iconTheme: IconThemeData(color: t.ink),
       ),
       cardTheme: CardThemeData(
@@ -109,15 +111,20 @@ abstract final class AppTheme {
           textStyle: AppText.label.copyWith(fontSize: 14),
         ),
       ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: t.panel,
+        headerForegroundColor: t.ink,
+        todayForegroundColor: WidgetStatePropertyAll(t.emerald),
+      ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(foregroundColor: t.ink),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: t.brand,
-        foregroundColor: Colors.white,
-        elevation: 2,
-        highlightElevation: 3,
-        shape: const CircleBorder(),
+        backgroundColor: t.emerald,
+        foregroundColor: brightness == Brightness.dark ? t.canvas : Colors.white,
+        elevation: 1,
+        highlightElevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: t.inputFill,
@@ -175,7 +182,7 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: t.ink,
         contentTextStyle: AppText.body.copyWith(color: t.inkInverse),
-        actionTextColor: brightness == Brightness.dark ? t.brand : t.emerald,
+        actionTextColor: brightness == Brightness.dark ? t.brand : AureliTokens.dark.emerald,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),

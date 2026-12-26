@@ -2,12 +2,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Which theme the app uses. Follows the phone's light/dark setting until the user picks
-/// one explicitly.
+/// New installs start in dark mode. A saved choice always wins, including System.
 class ThemeProvider extends ChangeNotifier {
   static const String _themePrefKey = 'aureli_theme_mode';
 
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.dark;
+  bool _explicitChoice = false;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
@@ -19,8 +26,8 @@ class ThemeProvider extends ChangeNotifier {
 
   static ThemeMode _fromStored(String? value) => switch (value) {
         'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
+        'system' => ThemeMode.system,
+        _ => ThemeMode.dark,
       };
 
   static String _toStored(ThemeMode mode) => switch (mode) {
@@ -32,6 +39,7 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> _loadThemeFromPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (_explicitChoice || _disposed) return;
       final loaded = _fromStored(prefs.getString(_themePrefKey));
       if (loaded != _themeMode) {
         _themeMode = loaded;
@@ -52,6 +60,7 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
+    _explicitChoice = true;
     _themeMode = mode;
     notifyListeners();
     try {

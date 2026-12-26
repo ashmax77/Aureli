@@ -47,7 +47,7 @@ Widget _host({
   );
 }
 
-Rect _capsuleRect(WidgetTester tester) {
+Rect _indicatorRect(WidgetTester tester) {
   final positioned = tester.widget<AnimatedPositioned>(
     find.byType(AnimatedPositioned),
   );
@@ -108,11 +108,11 @@ void main() {
     expect(find.byIcon(Icons.space_dashboard_rounded), findsNothing);
   });
 
-  testWidgets('the capsule glides to the new tab instead of jumping',
+  testWidgets('the indicator glides to the new tab instead of jumping',
       (tester) async {
     await tester.pumpWidget(_host(index: 0, onTap: (_) {}));
     await tester.pumpAndSettle();
-    final start = _capsuleRect(tester);
+    final start = _indicatorRect(tester);
 
     await tester.pumpWidget(_host(index: 4, onTap: (_) {}));
     await tester.pump(const Duration(milliseconds: 100));
@@ -123,19 +123,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final end = _capsuleRect(tester);
+    final end = _indicatorRect(tester);
 
     expect(end.left, greaterThan(start.left));
     expect(midway.left, greaterThan(start.left));
     expect(midway.left, lessThan(end.left));
   });
 
-  testWidgets('reduced motion moves the capsule immediately', (tester) async {
+  testWidgets('reduced motion moves the indicator immediately', (tester) async {
     await tester.pumpWidget(_host(index: 0, onTap: (_) {}, reduceMotion: true));
     await tester.pumpWidget(_host(index: 4, onTap: (_) {}, reduceMotion: true));
     await tester.pump();
 
-    final settled = _capsuleRect(tester);
+    final settled = _indicatorRect(tester);
     final onScreen = tester.getRect(
       find.descendant(
         of: find.byType(AnimatedPositioned),

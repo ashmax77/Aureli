@@ -35,11 +35,10 @@ class _ConnectingViewState extends State<ConnectingView> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final secondary = context.tokens.inkSecondary;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F1621) : context.tokens.inputFill,
+      backgroundColor: context.tokens.canvas,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
