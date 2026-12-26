@@ -92,9 +92,11 @@ class ApiService {
     String methodName = 'REQUEST',
     Uri? uri,
   }) async {
-    await _awaitServer();
-    Map<String, String> headers = await _getHeaders();
+    final owner = currentUserId;
     try {
+      await _awaitServer();
+      var headers = await _getHeaders();
+      if (owner != currentUserId) return http.Response('', 401);
       metrics.recordRequestAttempt();
       var response = await requestFn(headers).timeout(_requestTimeout);
       _logResponse(response);
@@ -103,6 +105,7 @@ class ApiService {
       if (response.statusCode == 401) {
         if (kDebugMode) debugPrint("ApiService: Received 401 for $methodName $uri. Refreshing token...");
         final newToken = await _authService.getIdToken(true);
+        if (owner != currentUserId) return http.Response('', 401);
         if (newToken != null) {
           metrics.recordRetry();
           headers = {
@@ -137,6 +140,11 @@ class ApiService {
         _logResponse(response);
       }
 
+      // A post-write refresh must not join a GET started before the commit.
+      if (methodName != 'GET' && response.statusCode >= 200 &&
+          response.statusCode < 300) {
+        _inFlightGetRequests.clear();
+      }
       return response;
     } on TimeoutException {
       final canRetryTimeout = methodName == 'GET' &&
@@ -166,6 +174,8 @@ class ApiService {
           504,
         );
       }
+    } on http.ClientException {
+      return http.Response(jsonEncode({'isOffline': true}), 503);
     } on SocketException catch (e) {
       if (kDebugMode) debugPrint("ApiService $methodName Network SocketException for $uri: $e");
       return http.Response(
@@ -184,7 +194,7 @@ class ApiService {
     Map<String, String>? queryParams,
   }) async {
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: queryParams);
-    final requestKey = uri.toString();
+    final requestKey = '${currentUserId ?? ''}:$uri';
 
     // If an identical GET request is currently traversing the network, coalesce to save bandwidth
     if (_inFlightGetRequests.containsKey(requestKey)) {
@@ -201,8 +211,13 @@ class ApiService {
     );
 
     _inFlightGetRequests[requestKey] = future;
-    future.whenComplete(() => _inFlightGetRequests.remove(requestKey));
-    return future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightGetRequests[requestKey], future)) {
+        _inFlightGetRequests.remove(requestKey);
+      }
+    }
   }
 
   // POST Request helper

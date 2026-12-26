@@ -4,6 +4,10 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'secure_storage_service.dart';
 
+class OfflineStorageException implements Exception {
+  const OfflineStorageException();
+}
+
 class OfflineQueueService {
   static const String _queueKey = 'aureli_offline_transaction_queue';
   static Future<void> _writeChain = Future<void>.value();
@@ -14,14 +18,14 @@ class OfflineQueueService {
   }
 
   static Future<List<Map<String, dynamic>>> _readQueue() async {
-    final String? data = await SecureStorageService.read(_queueKey);
-    if (data == null || data.isEmpty) return [];
     try {
-      final List decoded = jsonDecode(data) as List;
-      return decoded.map((e) => e as Map<String, dynamic>).toList();
-    } catch (e) {
-      if (kDebugMode) debugPrint("Error decoding offline queue: $e");
-      return [];
+      final data = await SecureStorageService.readRequired(_queueKey);
+      if (data == null) return [];
+      final decoded = jsonDecode(data) as List;
+      return decoded.cast<Map<String, dynamic>>().toList();
+    } catch (_) {
+      // Never overwrite unreadable data with an empty queue.
+      throw const OfflineStorageException();
     }
   }
 
@@ -29,6 +33,14 @@ class OfflineQueueService {
   static Future<void> enqueueTransaction(Map<String, dynamic> transaction) async {
     await _serialized(() async {
       final queue = await _readQueue();
+
+      // A write may have succeeded even when the read-back failed.
+      final requestId = transaction['clientRequestId'];
+      if (requestId != null && queue.any((row) =>
+          row['ownerUid'] == transaction['ownerUid'] &&
+          row['clientRequestId'] == requestId)) {
+        return;
+      }
 
       // Generate durable local identifiers so queued writes remain trackable after restarts.
       transaction['queueId'] ??= '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 32)}';
@@ -85,7 +97,11 @@ class OfflineQueueService {
   }
 
   static Future<void> _writeQueue(List<Map<String, dynamic>> queue) async {
-    await SecureStorageService.write(_queueKey, jsonEncode(queue));
+    try {
+      await SecureStorageService.writeVerified(_queueKey, jsonEncode(queue));
+    } catch (_) {
+      throw const OfflineStorageException();
+    }
   }
 
   static Future<T> _serialized<T>(Future<T> Function() operation) {

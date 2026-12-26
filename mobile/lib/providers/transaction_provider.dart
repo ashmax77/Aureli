@@ -31,7 +31,10 @@ class TransactionProvider with ChangeNotifier {
   bool _isLoading = false;
   bool _isCategoriesLoading = false;
   bool _isActionLoading = false;
-  bool _isSyncingQueue = false;
+  Future<bool>? _syncInFlight;
+  bool _disposed = false;
+  bool? _networkAvailable;
+  bool _storageUnavailable = false;
   bool _syncRequestedAgain = false;
   bool _syncAgainIgnoresBackoff = false;
   bool _isOffline = false;
@@ -46,7 +49,8 @@ class TransactionProvider with ChangeNotifier {
   /// How long to wait before one more sync attempt after a connection-level failure.
   final Duration retryDelay;
   int _transactionRequestGeneration = 0;
-  String? _lastCreateRequestId;
+  Map<String, dynamic>? _unconfirmedCreate;
+  String? _unconfirmedOwner;
   String? _errorMessage;
   String? _actionErrorMessage;
   DateTime? _lastUpdatedAt;
@@ -114,6 +118,7 @@ class TransactionProvider with ChangeNotifier {
     _loadCachedData();
     _loadPendingFromQueue();
     _connectivitySubscription = connectivityChanges?.listen((online) {
+      _networkAvailable = online;
       if (online) {
         onConnectivityRestored();
       } else {
@@ -129,6 +134,24 @@ class TransactionProvider with ChangeNotifier {
 
   /// Number of transactions saved on this device that still wait to be synced.
   int get pendingCount => _pendingEntries.length;
+  bool get storageUnavailable => _storageUnavailable;
+
+  // The list may be filtered or paginated. Monthly pending amounts must use
+  // the complete local queue, and must never be written into a server snapshot.
+  ({double income, double expenses}) pendingForMonth(int year, int month) {
+    double income = 0, expenses = 0;
+    for (final item in _pendingEntries) {
+      final day = DateTime.tryParse(item['transactionDate']?.toString() ?? '');
+      if (day == null || day.year != year || day.month != month) continue;
+      final amount = (item['amount'] as num?)?.toDouble() ?? 0;
+      if (item['type'] == 'INCOME') {
+        income += amount;
+      } else {
+        expenses += amount;
+      }
+    }
+    return (income: income, expenses: expenses);
+  }
 
   /// True when the last attempt to reach the server failed at connection level (or the
   /// device reported no network). Cleared by the next successful response.
@@ -137,17 +160,31 @@ class TransactionProvider with ChangeNotifier {
   /// Re-reads the persisted offline queue so pending items survive app restarts and
   /// stay in step with what the sync loop has removed.
   Future<void> _loadPendingFromQueue() async {
-    _pendingEntries = await _readQueueSafely();
+    final owner = _apiService.currentUserId;
+    final entries = await _readQueueSafely();
+    if (_disposed || owner != _apiService.currentUserId) return;
+    _pendingEntries = entries;
     _rebuildDisplay();
+    if (_transactions.isNotEmpty) _errorMessage = null;
     notifyListeners();
+  }
+
+  Future<List<Map<String, dynamic>>> _readQueue() async {
+    final owner = _apiService.currentUserId;
+    if (owner == null) return [];
+    final entries = await OfflineQueueService.getPendingTransactions();
+    _storageUnavailable = false;
+    // Legacy rows predate ownerUid. The existing logout flow wipes this store.
+    return entries.where((e) =>
+        e['ownerUid'] == null || e['ownerUid'] == owner).toList();
   }
 
   Future<List<Map<String, dynamic>>> _readQueueSafely() async {
     try {
-      return await OfflineQueueService.getPendingTransactions();
-    } catch (e) {
-      if (kDebugMode) debugPrint("Error loading offline queue: $e");
-      return [];
+      return await _readQueue();
+    } on OfflineStorageException {
+      _storageUnavailable = true;
+      return _pendingEntries;
     }
   }
 
@@ -221,7 +258,8 @@ class TransactionProvider with ChangeNotifier {
         userId: userId,
         resource: _categoriesCacheResource,
       );
-      if (categorySnapshot != null &&
+      if (_disposed || userId != _apiService.currentUserId) return;
+      if (_categoriesFetchedAt == null && categorySnapshot != null &&
           categorySnapshot.schemaVersion == SnapshotCacheService.currentSchemaVersion) {
         final List raw = categorySnapshot.data as List? ?? [];
         _categories = raw
@@ -234,7 +272,8 @@ class TransactionProvider with ChangeNotifier {
         resource: _transactionsCacheResource,
       );
       final cachedTransactions = transactionSnapshot?.data as Map<String, dynamic>?;
-      if (transactionSnapshot != null &&
+      if (_disposed || userId != _apiService.currentUserId) return;
+      if (_lastUpdatedAt == null && !hasActiveFilters && transactionSnapshot != null &&
           transactionSnapshot.schemaVersion == SnapshotCacheService.currentSchemaVersion &&
           cachedTransactions?['year'] == _selectedYear &&
           cachedTransactions?['month'] == _selectedMonth) {
@@ -464,7 +503,7 @@ class TransactionProvider with ChangeNotifier {
           await _apiService.get('/transactions', queryParams: queryParams);
 
       // Ignore responses (including errors) from requests superseded by a newer one.
-      if (requestGeneration != _transactionRequestGeneration) return;
+      if (_disposed || requestGeneration != _transactionRequestGeneration) return;
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data =
@@ -480,7 +519,7 @@ class TransactionProvider with ChangeNotifier {
         // Read before assigning, then re-check the generation: no await may sit between
         // the check and the assignment or a superseded response could overwrite newer data.
         final queued = await _readQueueSafely();
-        if (requestGeneration != _transactionRequestGeneration) return;
+        if (_disposed || requestGeneration != _transactionRequestGeneration) return;
 
         if (refresh) {
           _serverTransactions = newTransactions;
@@ -496,8 +535,8 @@ class TransactionProvider with ChangeNotifier {
 
         if (!hasActiveFilters) {
           await _saveCachedTransactions();
-          if (refresh) {
-            syncOfflineQueue(); // Fire and forget
+          if (refresh && _syncInFlight == null && queued.isNotEmpty) {
+            unawaited(syncOfflineQueue());
           }
         }
       } else {
@@ -527,13 +566,13 @@ class TransactionProvider with ChangeNotifier {
             _errorMessage =
                 "You're offline. Connect to the internet to load your transactions.";
           }
-        } else {
+        } else if (_transactions.isEmpty) {
           _errorMessage =
               "Failed to fetch transactions: Code ${response.statusCode}";
         }
       }
     } catch (e) {
-      if (requestGeneration != _transactionRequestGeneration) return;
+      if (_disposed || requestGeneration != _transactionRequestGeneration) return;
       if (_transactions.isNotEmpty) {
         if (kDebugMode) {
           debugPrint(
@@ -543,7 +582,7 @@ class TransactionProvider with ChangeNotifier {
         _errorMessage = "Network error: $e";
       }
     } finally {
-      if (requestGeneration == _transactionRequestGeneration) {
+      if (!_disposed && requestGeneration == _transactionRequestGeneration) {
         _isLoading = false;
         notifyListeners();
       }
@@ -564,10 +603,7 @@ class TransactionProvider with ChangeNotifier {
     _isActionLoading = true;
     notifyListeners();
     try {
-      final clientRequestId = _generateClientRequestId();
-      _lastCreateRequestId = clientRequestId;
       final body = <String, dynamic>{
-        'clientRequestId': clientRequestId,
         'type': type.toString().split('.').last,
         'categoryId': categoryId,
         'amount': amount,
@@ -579,9 +615,26 @@ class TransactionProvider with ChangeNotifier {
       if (isSavingsEnabled != null) body['isSavingsEnabled'] = isSavingsEnabled;
       if (savingsRate != null) body['savingsRate'] = savingsRate;
 
+      final owner = _apiService.currentUserId;
+      // Retain the exact request on ambiguous failures, including a retry
+      // from the same form after a failed secure-storage write.
+      final previous = _unconfirmedCreate;
+      if (owner == _unconfirmedOwner && previous != null &&
+          mapEquals(body, Map<String, dynamic>.of(previous)..remove('clientRequestId'))) {
+        body['clientRequestId'] = previous['clientRequestId'];
+      } else {
+        body['clientRequestId'] = _generateClientRequestId();
+      }
+      _unconfirmedCreate = body;
+      _unconfirmedOwner = owner;
+      if (_networkAvailable == false) {
+        _isOffline = true;
+        return TransactionCreateResult.networkError;
+      }
       final response = await _apiService.post('/transactions', body);
 
       if (response.statusCode == 201) {
+        _unconfirmedCreate = null;
         // The server has it. Nothing below may change that outcome: reporting an error here
         // would make the caller offer to save it again (a duplicate).
         try {
@@ -599,25 +652,15 @@ class TransactionProvider with ChangeNotifier {
         return TransactionCreateResult.success;
       }
 
-      bool isOfflineFallback = false;
-      if (response.statusCode >= 500) {
-        try {
-          final errBody = jsonDecode(response.body) as Map<String, dynamic>;
-          if (errBody['isOffline'] == true || errBody['isTimeout'] == true) {
-            isOfflineFallback = true;
-          }
-        } catch (_) {}
-      }
-
-      if (isOfflineFallback) {
+      if (isConnectivityFailure(response) ||
+          const {408, 502, 503, 504}.contains(response.statusCode)) {
         _isOffline = true;
-        _errorMessage = "Network timeout";
         return TransactionCreateResult.networkError;
       }
-
+      _unconfirmedCreate = null;
       _errorMessage = "Create failed: Code ${response.statusCode}";
     } catch (e) {
-      _errorMessage = "Create network error: $e";
+      _isOffline = true;
       return TransactionCreateResult.networkError;
     } finally {
       _isActionLoading = false;
@@ -637,7 +680,6 @@ class TransactionProvider with ChangeNotifier {
     double? savingsRate,
   }) async {
     final body = <String, dynamic>{
-      'clientRequestId': _lastCreateRequestId ?? _generateClientRequestId(),
       'type': type.toString().split('.').last,
       'categoryId': categoryId,
       'amount': amount,
@@ -649,129 +691,162 @@ class TransactionProvider with ChangeNotifier {
     if (isSavingsEnabled != null) body['isSavingsEnabled'] = isSavingsEnabled;
     if (savingsRate != null) body['savingsRate'] = savingsRate;
 
-    await OfflineQueueService.enqueueTransaction(body);
-    _lastCreateRequestId = null;
-
-    // The queue is the source of truth: show the saved item from it (marked pending).
+    final owner = _apiService.currentUserId;
+    final previous = _unconfirmedCreate;
+    if (owner == null || (previous != null && owner != _unconfirmedOwner)) {
+      throw const OfflineStorageException();
+    }
+    final requestId = previous != null &&
+            mapEquals(body, Map<String, dynamic>.of(previous)..remove('clientRequestId'))
+        ? previous['clientRequestId']
+        : _generateClientRequestId();
+    body['clientRequestId'] = requestId;
+    _unconfirmedCreate = Map.of(body);
+    _unconfirmedOwner = owner;
+    body['ownerUid'] = owner;
+    try {
+      await OfflineQueueService.enqueueTransaction(body);
+    } on OfflineStorageException {
+      _storageUnavailable = true;
+      if (!_disposed) notifyListeners();
+      rethrow;
+    }
+    _unconfirmedCreate = null;
     await _loadPendingFromQueue();
+    // Connectivity can return while the confirmation dialog is open, or
+    // without an interface change (e.g. Wi-Fi regains internet access).
+    if (_disposed || _apiService.currentUserId != owner) return;
+    if (_networkAvailable == true) {
+      unawaited(syncNow());
+    } else {
+      _scheduleRetry();
+    }
   }
 
   /// Drops a not-yet-synced transaction from the offline queue (e.g. one the server keeps
   /// rejecting). Only pending items (negative local ids) can be discarded this way.
   Future<void> discardPendingTransaction(int localId) async {
     if (!_pendingEntries.any((e) => e['id'] == localId)) return;
-    await OfflineQueueService.removeTransaction(localId);
+    try {
+      await OfflineQueueService.removeTransaction(localId);
+    } on OfflineStorageException {
+      _storageUnavailable = true;
+      if (!_disposed) notifyListeners();
+      return;
+    }
     await _loadPendingFromQueue();
   }
 
-  /// Replays queued transactions to the server, oldest first.
-  ///
-  /// - [ignoreBackoff]: set for explicit triggers (network came back, app resumed) so a
-  ///   previously rejected item is retried now instead of waiting out its backoff.
-  /// - A dropped connection / timeout / gateway error (see [_isTransientFailure]) is not
-  ///   the item's fault: the pass stops without growing its retry counter, and a single
-  ///   delayed retry is scheduled.
-  /// - Items queued while a pass runs are picked up by that same call.
-  ///
-  /// Returns true when it ended by refreshing the transaction list from the server.
-  Future<bool> syncOfflineQueue({bool ignoreBackoff = false}) async {
-    if (_isSyncingQueue) {
-      // A pass is already running; make it go around once more so this trigger
-      // (e.g. "network is back") is not lost.
+  // One worker owns both replay and reconciliation. A second trigger waits
+  // for the same worker instead of starting a concurrent, possibly stale GET.
+  Future<bool> syncOfflineQueue({bool ignoreBackoff = false}) {
+    if (_disposed || _apiService.currentUserId == null) return Future.value(false);
+    final active = _syncInFlight;
+    if (active != null) {
       _syncRequestedAgain = true;
-      _syncAgainIgnoresBackoff = _syncAgainIgnoresBackoff || ignoreBackoff;
-      return false;
+      _syncAgainIgnoresBackoff |= ignoreBackoff;
+      return active;
     }
-    _isSyncingQueue = true;
     _retryTimer?.cancel();
+    return _syncInFlight = _runSync(ignoreBackoff).whenComplete(() {
+      _syncInFlight = null;
+      if (_syncRequestedAgain && !_disposed) {
+        final force = _syncAgainIgnoresBackoff;
+        _syncRequestedAgain = _syncAgainIgnoresBackoff = false;
+        unawaited(syncOfflineQueue(ignoreBackoff: force));
+      }
+    });
+  }
 
-    var syncedAny = false;
-    var hitTransientFailure = false;
-    final attemptedThisCall = <int>{};
-    var passIgnoresBackoff = ignoreBackoff;
-
+  Future<bool> _runSync(bool force) async {
+    final owner = _apiService.currentUserId;
+    bool active() => !_disposed && owner == _apiService.currentUserId;
+    var synced = false;
+    var transient = false;
+    final attempted = <int>{};
     try {
-      bool progressed;
-      do {
-        _syncRequestedAgain = false;
-        progressed = false;
-
-        final queue = await OfflineQueueService.getPendingTransactions();
-        if (queue.isEmpty) break;
-        if (kDebugMode) {
-          debugPrint("Attempting to sync ${queue.length} offline transactions");
-        }
-
+      while (active()) {
+        final queue = await _readQueue();
+        var progressed = false;
         for (final tx in queue) {
-          final tempId = (tx['id'] as num?)?.toInt();
-          if (tempId == null || attemptedThisCall.contains(tempId)) continue;
-          if (!passIgnoresBackoff) {
-            final nextAttemptAt =
-                DateTime.tryParse(tx['nextAttemptAt'] as String? ?? '');
-            if (nextAttemptAt != null &&
-                nextAttemptAt.isAfter(DateTime.now().toUtc())) {
-              continue;
-            }
-          }
-          attemptedThisCall.add(tempId);
+          if (!active()) return false;
+          final id = (tx['id'] as num?)?.toInt();
+          if (id == null || attempted.contains(id)) continue;
+          final next = DateTime.tryParse(tx['nextAttemptAt'] as String? ?? '');
+          if (!force && next != null && next.isAfter(DateTime.now())) continue;
+          attempted.add(id);
+          final body = Map<String, dynamic>.of(tx)
+            ..removeWhere((key, _) => const {
+              'id', 'isPendingOffline', 'queueId', 'attempts', 'nextAttemptAt',
+              'queuedAt', 'ownerUid',
+            }.contains(key));
 
+          final http.Response response;
           try {
-            final body = Map<String, dynamic>.from(tx)
-              ..remove('id')
-              ..remove('isPendingOffline')
-              ..remove('queueId')
-              ..remove('attempts')
-              ..remove('nextAttemptAt')
-              ..remove('queuedAt');
-
-            final response = await _apiService.post('/transactions', body);
-            if (response.statusCode == 201) {
-              await OfflineQueueService.removeTransaction(tempId);
-              syncedAny = true;
-              progressed = true;
-              _isOffline = false;
-              if (kDebugMode) {
-                debugPrint("Successfully synced offline transaction $tempId");
-              }
-            } else if (_isTransientFailure(response)) {
-              hitTransientFailure = true;
-              if (isConnectivityFailure(response)) _isOffline = true;
-              break; // the rest would fail the same way; try again later
-            } else {
-              await OfflineQueueService.recordFailure(tempId);
-            }
-          } catch (e) {
-            await OfflineQueueService.recordFailure(tempId);
-            if (kDebugMode) debugPrint("Failed to sync offline transaction: $e");
+            response = await _apiService.post('/transactions', body);
+          } catch (_) {
+            // A transport exception is not a server rejection.
+            transient = _isOffline = true;
+            break;
+          }
+          if (!active()) return false;
+          if (response.statusCode == 201) {
+            await OfflineQueueService.removeTransaction(id);
+            if (!active()) return false;
+            _applyReceipt(id, response);
+            synced = progressed = true;
+            _isOffline = false;
+          } else if (_isTransientFailure(response)) {
+            transient = true;
+            if (isConnectivityFailure(response)) _isOffline = true;
+            break;
+          } else {
+            await OfflineQueueService.recordFailure(id);
           }
         }
 
         if (_syncRequestedAgain) {
-          // An explicit trigger (network back, app resumed) arrived mid-pass: conditions
-          // may have changed since items were tried, so go around again from scratch.
-          passIgnoresBackoff = passIgnoresBackoff || _syncAgainIgnoresBackoff;
-          _syncAgainIgnoresBackoff = false;
-          attemptedThisCall.clear();
-          progressed = true;
+          force |= _syncAgainIgnoresBackoff;
+          _syncRequestedAgain = _syncAgainIgnoresBackoff = false;
+          attempted.clear();
+          transient = false;
+          continue;
         }
-      } while (progressed && !hitTransientFailure);
-
-      var refreshed = false;
-      if (syncedAny) {
-        // Release the lock first: the refresh below re-triggers a (cheap) sync pass and
-        // any trigger arriving meanwhile must not be swallowed.
-        _isSyncingQueue = false;
-        await fetchTransactions(refresh: true);
-        refreshed = true;
-        onFinancialDataChanged?.call();
-      } else {
-        await _loadPendingFromQueue(); // surfaces updated retry counts / offline flag
+        if (transient || !progressed) break;
       }
-      if (hitTransientFailure) _scheduleRetry();
-      return refreshed;
-    } finally {
-      _isSyncingQueue = false;
+      if (!active()) return false;
+      await _loadPendingFromQueue();
+    } on OfflineStorageException {
+      _storageUnavailable = true;
+      if (active()) notifyListeners();
     }
+    if (!active()) return false;
+    if (transient || _storageUnavailable || _pendingEntries.isNotEmpty) {
+      _scheduleRetry();
+    }
+    if (synced) {
+      if (!hasActiveFilters) await _saveCachedTransactions();
+      if (!active()) return false;
+      onFinancialDataChanged?.call();
+      await fetchTransactions(refresh: true);
+    }
+    return synced;
+  }
+
+  // The POST receipt is authoritative even if connectivity drops again
+  // before the list can refresh. Replace the pending row, never append twice.
+  void _applyReceipt(int localId, http.Response response) {
+    _pendingEntries.removeWhere((row) => row['id'] == localId);
+    try {
+      final saved = TransactionModel.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>);
+      _serverTransactions.removeWhere((tx) => tx.id == saved.id);
+      if (_matchesCurrentView(saved)) _serverTransactions.insert(0, saved);
+    } catch (_) {
+      // Older servers may omit the response body. Refresh below in that case.
+    }
+    _rebuildDisplay();
+    _errorMessage = null;
   }
 
   /// Connection dropped, timed out, or a gateway/rate-limit/auth hiccup: nothing is wrong
@@ -783,9 +858,9 @@ class TransactionProvider with ChangeNotifier {
   }
 
   void _scheduleRetry() {
-    _retryTimer?.cancel();
+    if (_disposed || (_retryTimer?.isActive ?? false)) return;
     _retryTimer = Timer(retryDelay, () {
-      syncOfflineQueue(ignoreBackoff: true);
+      unawaited(syncOfflineQueue());
     });
   }
 
@@ -793,7 +868,10 @@ class TransactionProvider with ChangeNotifier {
   /// list, refresh it so stale cached data is replaced.
   Future<void> onConnectivityRestored() async {
     final refreshed = await syncOfflineQueue(ignoreBackoff: true);
-    if (!refreshed) await fetchTransactions(refresh: true);
+    if (!refreshed && !_disposed && _pendingEntries.isEmpty) {
+      await fetchTransactions(refresh: true);
+      if (!_disposed && !_isOffline) onFinancialDataChanged?.call();
+    }
   }
 
   /// Sync right now, ignoring retry backoff (e.g. the user tapped "Sync now").
@@ -804,6 +882,7 @@ class TransactionProvider with ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _connectivitySubscription?.cancel();
     _retryTimer?.cancel();
     super.dispose();

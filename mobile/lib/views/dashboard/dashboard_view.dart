@@ -20,6 +20,7 @@ import '../../providers/scheduled_transaction_provider.dart';
 import '../scheduled/scheduled_transactions_view.dart';
 import '../../providers/debt_provider.dart';
 import '../debts/debt_management_view.dart';
+import '../../services/offline_queue_service.dart';
 import '../../services/secure_storage_service.dart';
 import '../../widgets/svg_icons.dart';
 import '../../widgets/pending_sync_badge.dart';
@@ -498,30 +499,14 @@ class _DashboardViewState extends State<DashboardView> {
         summary?.netCashFlow ?? (totalIncome - totalSpent);
     final bool hasBudget = totalBudget > 0;
 
-    // Payment Method breakdowns (Cash & Bank Transfer)
-    final double cashSpent =
-        (summary?.cashExpenses != null && summary!.cashExpenses > 0)
-            ? summary.cashExpenses
-            : (summary?.cardExpenses != null && summary!.cardExpenses > 0)
-                ? summary.cardExpenses
-                : transactionProvider.transactions
-                    .where((t) =>
-                        t.type == TransactionType.EXPENSE &&
-                        t.paymentMethod == PaymentMethod.CASH &&
-                        t.transactionDate.year == budgetProvider.selectedYear &&
-                        t.transactionDate.month == budgetProvider.selectedMonth)
-                    .fold<double>(0.0, (sum, t) => sum + t.amount);
-
-    final double bankTransferSpent = (summary?.bankTransferExpenses != null &&
-            summary!.bankTransferExpenses > 0)
-        ? summary.bankTransferExpenses
-        : transactionProvider.transactions
-            .where((t) =>
-                t.type == TransactionType.EXPENSE &&
-                t.paymentMethod == PaymentMethod.BANK_TRANSFER &&
-                t.transactionDate.year == budgetProvider.selectedYear &&
-                t.transactionDate.month == budgetProvider.selectedMonth)
-            .fold<double>(0.0, (sum, t) => sum + t.amount);
+    // Keep all three confirmed amounts on the same snapshot. A filtered
+    // list is not a monthly total, and a pending row may be a lost response.
+    final cashSpent = summary?.cashExpenses ?? 0.0;
+    final bankTransferSpent = summary?.bankTransferExpenses ?? 0.0;
+    final pending = transactionProvider.pendingForMonth(
+      budgetProvider.selectedYear,
+      budgetProvider.selectedMonth,
+    );
 
     // Previous month comparison
     final prevMonthDate = DateTime(
@@ -623,6 +608,21 @@ class _DashboardViewState extends State<DashboardView> {
                       ],
                     ).animate().fade(duration: 400.ms).slideY(begin: -0.1),
                     SizedBox(height: 12),
+
+                    if (pending.expenses > 0 || pending.income > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          [
+                            'Monthly totals show the last synced balance.',
+                            if (pending.expenses > 0)
+                              'Pending expenses: LKR ${formatAmount(pending.expenses)}',
+                            if (pending.income > 0)
+                              'Pending income: LKR ${formatAmount(pending.income)}',
+                          ].join('\n'),
+                          style: AppText.body.copyWith(color: textPrimary),
+                        ),
+                      ),
 
                     // 2. Spending hero: the month at a glance, tinted by budget state
                     SpendingHero(
@@ -1081,24 +1081,37 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         );
 
         if (shouldSaveOffline == true) {
-          await transactionProvider.saveTransactionOffline(
-            type: _type,
-            categoryId: _selectedCategoryId!,
-            amount: amount,
-            date: _selectedDate,
-            paymentMethod: _paymentMethod,
-            note: note,
-            isSavingsEnabled:
-                _type == TransactionType.INCOME ? _isSavingsEnabled : null,
-            savingsRate: (_type == TransactionType.INCOME && _isSavingsEnabled)
-                ? _savingsRate
-                : null,
-          );
-          if (mounted) {
-            Provider.of<BudgetProvider>(context, listen: false).fetchSummary();
-            Provider.of<DebtProvider>(context, listen: false).fetchSummary();
-            Navigator.pop(context, true);
+          try {
+            await transactionProvider.saveTransactionOffline(
+              type: _type,
+              categoryId: _selectedCategoryId!,
+              amount: amount,
+              date: _selectedDate,
+              paymentMethod: _paymentMethod,
+              note: note,
+              isSavingsEnabled:
+                  _type == TransactionType.INCOME ? _isSavingsEnabled : null,
+              savingsRate: (_type == TransactionType.INCOME && _isSavingsEnabled)
+                  ? _savingsRate
+                  : null,
+            );
+          } on OfflineStorageException {
+            if (!mounted) return;
+            setState(() {
+              _isSaving = false;
+              _isSubmitted = false;
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Could not confirm the offline save. Your entry is still here. '
+                  'Check device storage and try again.',
+                ),
+              ),
+            );
+            return;
           }
+          if (mounted) Navigator.pop(context, true);
         } else {
           // User cancelled offline save. Unlock the button so they can retry.
           if (mounted) {
