@@ -1,3 +1,4 @@
+import '../../widgets/status_pill.dart' show InlineNotice;
 import 'package:aureli/theme/app_colors.dart';
 import 'package:aureli/theme/app_text.dart';
 import 'package:flutter/material.dart';
