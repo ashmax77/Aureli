@@ -16,7 +16,7 @@ class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-Widget _listApp(TransactionProvider provider) => MultiProvider(
+Widget listAppForTest(TransactionProvider provider) => MultiProvider(
       providers: [
         ChangeNotifierProvider<TransactionProvider>.value(value: provider),
         ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
@@ -187,7 +187,7 @@ void main() {
       await settle();
 
       final cacheEntries = store.entries
-          .where((e) => e.key == 'aureli:user-1:transactions')
+          .where((e) => e.key.startsWith('aureli:user-1:transactions'))
           .map((e) => e.value);
       expect(cacheEntries, isNotEmpty, reason: 'a snapshot was written');
       expect(cacheEntries.any((v) => v.contains('secret-pending-note')), isFalse);
@@ -196,13 +196,14 @@ void main() {
 
   testWidgets('transaction list shows a Pending sync badge for queued items', (tester) async {
     final api = FakeServerApi()..online = false;
-    final provider = TransactionProvider(api);
+    late TransactionProvider provider;
     await tester.runAsync(() async {
+      provider = TransactionProvider(api);
       await settle();
       await saveOffline(provider, note: 'taxi home');
     });
 
-    await tester.pumpWidget(_listApp(provider));
+    await tester.pumpWidget(listAppForTest(provider));
     await tester.pumpAndSettle();
 
     expect(find.text('taxi home'), findsOneWidget);
@@ -214,15 +215,16 @@ void main() {
 
   testWidgets('a rejected pending item reads "Sync failed"', (tester) async {
     final api = FakeServerApi();
-    final provider = TransactionProvider(api);
+    late TransactionProvider provider;
     await tester.runAsync(() async {
+      provider = TransactionProvider(api);
       await settle();
       api.failPosts = true;
       await saveOffline(provider, note: 'rent');
       await provider.syncOfflineQueue();
     });
 
-    await tester.pumpWidget(_listApp(provider));
+    await tester.pumpWidget(listAppForTest(provider));
     await tester.pumpAndSettle();
 
     expect(find.text('Sync failed - will retry - hold to discard'), findsOneWidget);

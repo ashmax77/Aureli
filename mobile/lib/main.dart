@@ -53,32 +53,44 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => SecurityProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider(authService, apiService,
                 pushTokens: FirebasePushTokenSource())),
-        ChangeNotifierProvider(
-          create: (_) => TransactionProvider(
-            apiService,
-            // Replay the offline queue as soon as the network returns.
-            // (onFinancialDataChanged is attached by HomeNavigationScaffold, where the budget
-            // and debt providers are reachable.)
-            connectivityChanges: ConnectivityService.onlineChanges(),
-          ),
-        ),
-        ChangeNotifierProvider(create: (_) => BudgetProvider(apiService)),
-        ChangeNotifierProvider(create: (_) => NotificationProvider(apiService)),
-        ChangeNotifierProvider(create: (_) => ScheduledTransactionProvider(apiService)),
-        ChangeNotifierProvider(create: (_) => DebtProvider(apiService)),
-        ChangeNotifierProvider(create: (_) => LifetimeProvider(apiService)),
       ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, child) {
-          return MaterialApp(
-            title: 'Aureli',
-            debugShowCheckedModeBanner: false,
-            themeMode: themeProvider.themeMode,
-            darkTheme: AppTheme.dark,
-            theme: AppTheme.light,
-            home: const AuthStateWrapper(),
-          );
-        },
+      // The same process can outlive a sign-out. Recreate the account's
+      // in-memory financial state and navigation when the Firebase UID changes.
+      child: Selector<AuthProvider, String?>(
+        selector: (_, auth) => auth.firebaseUser?.uid,
+        builder: (context, uid, child) => MultiProvider(
+          key: ValueKey(uid),
+          providers: [
+            ChangeNotifierProvider(
+              create: (_) => TransactionProvider(
+                apiService,
+                // Replay the offline queue as soon as the network returns.
+                // (onFinancialDataChanged is attached by HomeNavigationScaffold, where the budget
+                // and debt providers are reachable.)
+                connectivityChanges: ConnectivityService.onlineChanges(),
+                serverReady: apiService.serverReady,
+              ),
+            ),
+            ChangeNotifierProvider(create: (_) => BudgetProvider(apiService)),
+            ChangeNotifierProvider(create: (_) => NotificationProvider(apiService)),
+            ChangeNotifierProvider(create: (_) => ScheduledTransactionProvider(apiService)),
+            ChangeNotifierProvider(create: (_) => DebtProvider(apiService)),
+            ChangeNotifierProvider(create: (_) => LifetimeProvider(apiService)),
+          ],
+          child: child!,
+        ),
+        child: Consumer<ThemeProvider>(
+          builder: (context, themeProvider, child) {
+            return MaterialApp(
+              title: 'Aureli',
+              debugShowCheckedModeBanner: false,
+              themeMode: themeProvider.themeMode,
+              darkTheme: AppTheme.dark,
+              theme: AppTheme.light,
+              home: const AuthStateWrapper(),
+            );
+          },
+        ),
       ),
     );
   }

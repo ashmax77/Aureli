@@ -209,8 +209,9 @@ void main() {
         );
       });
       final api = FakeServerApi()..online = false;
-      final provider = TransactionProvider(api);
+      late TransactionProvider provider;
       await tester.runAsync(() async {
+        provider = TransactionProvider(api);
         await settle();
         await provider.fetchTransactions(refresh: true); // learns the server is unreachable
       });
@@ -226,8 +227,9 @@ void main() {
 
     testWidgets('does not invent an age when none is known', (tester) async {
       final api = FakeServerApi()..online = false;
-      final provider = TransactionProvider(api);
+      late TransactionProvider provider;
       await tester.runAsync(() async {
+        provider = TransactionProvider(api);
         await settle();
         await _saveOffline(provider);
         await provider.fetchTransactions(refresh: true);
@@ -406,7 +408,7 @@ void main() {
       await _finish(tester, h);
     });
 
-    testWidgets('an online save refreshes every summary the tabs show', (tester) async {
+    testWidgets('one shared summary refresh, no requests for unopened lifetime tab', (tester) async {
       final api = FakeServerApi();
       final h = _Harness(api);
       await tester.pumpWidget(h.app());
@@ -425,9 +427,9 @@ void main() {
         await settle(150);
       });
 
-      // Budgets/analytics and the dashboard both read /budgets/summary; there's one request each.
-      expect(api.getPaths.where((p) => p == '/budgets/summary'), hasLength(2));
-      expect(api.getPaths, containsAll(['/debts/summary', '/lifetime/stats']));
+      expect(api.getPaths.where((p) => p == '/budgets/summary'), hasLength(1));
+      expect(api.getPaths, contains('/debts/summary'));
+      expect(api.getPaths.where((p) => p.startsWith('/lifetime')), isEmpty);
       await _finish(tester, h);
     });
 

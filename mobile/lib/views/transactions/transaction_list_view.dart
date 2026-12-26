@@ -34,7 +34,7 @@ class _TransactionListViewState extends State<TransactionListView> {
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = Provider.of<TransactionProvider>(context, listen: false);
-      provider.fetchTransactions(refresh: true);
+      provider.ensureTransactions();
       provider.fetchCategories();
     });
   }
@@ -183,28 +183,27 @@ class _TransactionListViewState extends State<TransactionListView> {
 
   void _onSearchChanged(String query) {
     final provider = Provider.of<TransactionProvider>(context, listen: false);
-    provider.searchQuery = query;
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) {
+        provider.searchQuery = query;
         provider.fetchTransactions(refresh: true);
       }
     });
   }
 
-  void _showFilterSheet() {
-    showModalBottomSheet(
+  Future<void> _showFilterSheet() async {
+    final applied = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => FilterBottomSheet(),
-    ).then((_) {
-      if (!mounted) return;
-      Provider.of<TransactionProvider>(
-        context,
-        listen: false,
-      ).fetchTransactions(refresh: true);
-    });
+    );
+    if (!mounted || applied != true) return;
+    _searchDebounce?.cancel();
+    final provider = context.read<TransactionProvider>();
+    if (provider.searchQuery.isEmpty) _searchController.clear();
+    await provider.fetchTransactions(refresh: true);
   }
 
   void _showAddTransactionSheet(BuildContext context) {
@@ -213,14 +212,7 @@ class _TransactionListViewState extends State<TransactionListView> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => const AddTransactionSheet(),
-    ).then((success) {
-      if (!context.mounted) return;
-      if (success == true) {
-        Provider.of<TransactionProvider>(context, listen: false)
-            .fetchTransactions(refresh: true);
-        // Budget and dashboard summaries refresh via onFinancialDataChanged.
-      }
-    });
+    );
   }
 
   void _changeMonth(int delta) {
@@ -514,32 +506,65 @@ class _TransactionListViewState extends State<TransactionListView> {
             ),
           ),
 
-          // Transactions Page List
-          Expanded(
-            child: transactionProvider.errorMessage != null
-                ? Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(20.0),
-                      child: Text(
-                        transactionProvider.errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: AppText.body.copyWith(color: Colors.redAccent),
-                      ),
+          if (transactionProvider.listNotice != null)
+            Material(
+              color: context.tokens.inputFill,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 16, right: 8),
+                child: Row(
+                  children: [
+                    Icon(transactionProvider.isOffline
+                        ? Icons.cloud_off_outlined
+                        : Icons.schedule_rounded,
+                        size: 18, color: context.iconSecondary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(transactionProvider.listNotice!,
+                          style: AppText.bodySmall),
                     ),
-                  )
-                : listItems.isEmpty && !transactionProvider.isLoading
-                    ? Center(
-                        child: Text(
-                          "No transactions found",
-                          style: TextStyle(
+                    TextButton(
+                      onPressed: () => transactionProvider.fetchTransactions(refresh: true),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (transactionProvider.isLoading && listItems.isNotEmpty &&
+              transactionProvider.currentPage == 0)
+            const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => transactionProvider.fetchTransactions(refresh: true),
+              child: listItems.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(24, 64, 24, 96),
+                      children: [
+                        if (transactionProvider.isLoading)
+                          const Center(child: CircularProgressIndicator())
+                        else ...[
+                          Icon(Icons.receipt_long_outlined, size: 42,
                               color: context.tokens.inkMuted),
-                        ),
-                      )
-                    : ListView.builder(
+                          const SizedBox(height: 12),
+                          Text(
+                            transactionProvider.errorMessage != null
+                                ? 'No saved results for this view'
+                                : transactionProvider.hasActiveFilters
+                                    ? 'No matching transactions'
+                                    : 'No transactions this month',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: context.tokens.inkMuted),
+                          ),
+                        ],
+                      ],
+                    )
+                  : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         controller: _scrollController,
                         padding: EdgeInsets.only(bottom: 100),
                         itemCount: listItems.length +
-                            (transactionProvider.hasMore ? 1 : 0),
+                            (transactionProvider.isLoading && transactionProvider.currentPage > 0 ? 1 : 0),
                         itemBuilder: (context, index) {
                           if (index == listItems.length) {
                             return Padding(
@@ -651,11 +676,12 @@ class _TransactionListViewState extends State<TransactionListView> {
                             ),
                             ),
                           )
-                              .animate(delay: (index % 15 * 50).ms)
+                              .animate(delay: (index % 5 * 15).ms)
                               .fade(duration: 300.ms)
                               .slideY(begin: 0.1);
                         },
                       ),
+            ),
           ),
         ],
       ),
@@ -730,13 +756,13 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
     p.endDate = _endDate;
     p.minAmount = double.tryParse(_minController.text);
     p.maxAmount = double.tryParse(_maxController.text);
-    Navigator.pop(context);
+    Navigator.pop(context, true);
   }
 
   void _reset() {
     final p = Provider.of<TransactionProvider>(context, listen: false);
     p.clearFilters();
-    Navigator.pop(context);
+    Navigator.pop(context, true);
   }
 
   @override

@@ -62,11 +62,15 @@ public class RateLimitFilter implements Filter {
 
         Bucket bucket = cache.computeIfAbsent(rateLimitKey, k -> createNewBucket());
 
-        if (bucket.tryConsume(1)) {
+        var result = bucket.tryConsumeAndReturnRemaining(1);
+        if (result.isConsumed()) {
             // Request allowed
             chain.doFilter(request, response);
         } else {
-            // Rate limit exceeded
+            // Retry-After is expressed in whole seconds. Round up so a
+            // device never retries before the next token is available.
+            long seconds = (result.getNanosToWaitForRefill() + 999_999_999L) / 1_000_000_000L;
+            httpResponse.setHeader("Retry-After", Long.toString(Math.max(1L, seconds)));
             logger.warn("Rate limit exceeded for key: {}", rateLimitKey);
             sendRateLimitExceededError(httpResponse);
         }

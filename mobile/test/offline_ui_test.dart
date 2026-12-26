@@ -77,8 +77,9 @@ void main() {
 
     testWidgets('reports offline state and pending count, then clears after Sync now', (tester) async {
       final api = FakeServerApi()..online = false;
-      final provider = TransactionProvider(api);
+      late TransactionProvider provider;
       await tester.runAsync(() async {
+        provider = TransactionProvider(api);
         await settle();
         await saveOffline(provider);
         await saveOffline(provider);
@@ -105,8 +106,9 @@ void main() {
 
     testWidgets('online with pending items shows only the sync notice', (tester) async {
       final api = FakeServerApi()..failPosts = true;
-      final provider = TransactionProvider(api);
+      late TransactionProvider provider;
       await tester.runAsync(() async {
+        provider = TransactionProvider(api);
         await settle();
         await saveOffline(provider);
       });
@@ -121,8 +123,9 @@ void main() {
 
   testWidgets('long-pressing a pending row offers to discard it', (tester) async {
     final api = FakeServerApi()..online = false;
-    final provider = TransactionProvider(api);
+    late TransactionProvider provider;
     await tester.runAsync(() async {
+      provider = TransactionProvider(api);
       await settle();
       await saveOffline(provider, note: 'mistake entry');
     });

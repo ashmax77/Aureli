@@ -19,6 +19,14 @@ class BudgetProvider with ChangeNotifier {
   DateTime? _summaryFetchedAt;
   DateTime? _dashboardFetchedAt;
   int _summaryRequestGeneration = 0;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _summaryRequestGeneration++;
+    super.dispose();
+  }
 
   int _selectedYear = DateTime.now().year;
   int _selectedMonth = DateTime.now().month;
@@ -39,10 +47,13 @@ class BudgetProvider with ChangeNotifier {
     try {
       final userId = _apiService.currentUserId;
       if (userId == null) return;
-      final snapshot = await SnapshotCacheService.read(
+      final snapshot = await SnapshotCacheService.readMonth(
+        year: _selectedYear,
+        month: _selectedMonth,
         userId: userId,
         resource: _summaryCacheResource,
       );
+      if (_disposed || userId != _apiService.currentUserId) return;
       final cachedData = snapshot?.data as Map<String, dynamic>?;
       if (snapshot != null &&
           snapshot.schemaVersion == SnapshotCacheService.currentSchemaVersion &&
@@ -53,6 +64,7 @@ class BudgetProvider with ChangeNotifier {
         // The dashboard and the budgets screen read the same endpoint, so one snapshot
         // restores both. Anything a fetch has already delivered is newer than the snapshot.
         if (_summary == null) {
+          _errorMessage = null;
           _summary = cachedSummary;
           _summaryFetchedAt = snapshot.savedAt;
         }
@@ -73,7 +85,8 @@ class BudgetProvider with ChangeNotifier {
       if (userId == null) return;
       await SnapshotCacheService.write(
         userId: userId,
-        resource: _summaryCacheResource,
+        resource: SnapshotCacheService.monthKey(
+            _summaryCacheResource, _selectedYear, _selectedMonth),
         data: {
           'year': _selectedYear,
           'month': _selectedMonth,
@@ -98,7 +111,9 @@ class BudgetProvider with ChangeNotifier {
     }
     _selectedYear = year;
     _selectedMonth = month;
-    _dashboardFetchedAt = null;
+    _summary = _dashboardSummary = null;
+    _summaryFetchedAt = _dashboardFetchedAt = null;
+    _loadCachedSummary();
     if (dashboardOnly) {
       fetchDashboardSummary(force: true);
     } else {
@@ -155,44 +170,28 @@ class BudgetProvider with ChangeNotifier {
         },
       );
 
+      if (requestGeneration != _summaryRequestGeneration) return;
       if (response.statusCode == 200) {
-        if (requestGeneration != _summaryRequestGeneration) return;
         final parsed = BudgetSummaryModel.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
-        // The dashboard, budgets and analytics screens all read this same endpoint for
-        // the same month, so one response serves them all. (Every tab is built at
-        // launch and each asks at once; a request that finds another in flight returns
-        // early, so it has to be able to rely on that one filling its copy too.)
+        // One response populates all three views of the same month.
         final fetchedAt = DateTime.now();
         _dashboardSummary = parsed;
         _dashboardFetchedAt = fetchedAt;
         _summary = parsed;
         _summaryFetchedAt = fetchedAt;
-        if (saveCache && _selectedYear == DateTime.now().year && _selectedMonth == DateTime.now().month) {
+        if (saveCache) {
           await _saveCachedSummary(parsed);
         }
       } else {
-        bool isOfflineFallback = false;
-        if (response.statusCode >= 500) {
-          try {
-            final errBody = jsonDecode(response.body) as Map<String, dynamic>;
-            if (errBody['isOffline'] == true || errBody['isTimeout'] == true) {
-              isOfflineFallback = true;
-            }
-          } catch (_) {}
-        }
-
-        if (isOfflineFallback && cachedSummary != null) {
-          if (kDebugMode) debugPrint("Using cached budget summary due to network timeout/offline");
-          // Suppress error and retain cached summary
-        } else {
-          _errorMessage = "Failed to load budget summary: Code ${response.statusCode}";
+        if (_summary == null) {
+          _errorMessage = response.statusCode == 429
+              ? 'Aureli is busy. Try again shortly.'
+              : 'Connect to load the summary for this month.';
         }
       }
-    } catch (e) {
-      if (cachedSummary != null) {
-        if (kDebugMode) debugPrint("Network error loading summary (fallback to cache): $e");
-      } else {
-        _errorMessage = "Network error loading summary: $e";
+    } catch (_) {
+      if (requestGeneration == _summaryRequestGeneration && _summary == null) {
+        _errorMessage = 'Could not refresh this month. Pull down to retry.';
       }
     } finally {
       if (requestGeneration == _summaryRequestGeneration) {

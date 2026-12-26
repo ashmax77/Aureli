@@ -5,6 +5,8 @@ import 'package:aureli/theme/app_text.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/transaction_provider.dart';
+import '../../services/offline_queue_service.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/security_provider.dart';
 import '../../providers/theme_provider.dart';
@@ -516,17 +518,34 @@ class _ProfileViewState extends State<ProfileView> {
     );
   }
 
-  void _confirmLogout(BuildContext context, AuthProvider authProvider) {
-    showDialog(
+  Future<void> _confirmLogout(BuildContext context, AuthProvider authProvider) async {
+    final transactions = context.read<TransactionProvider>();
+    // Logout erases this device's encrypted store. Check the durable queue,
+    // even if the provider has not finished loading its initial count.
+    bool atRisk;
+    try {
+      atRisk = (await OfflineQueueService.getPendingTransactions()).isNotEmpty;
+    } on OfflineStorageException {
+      atRisk = true;
+    }
+    if (!context.mounted) return;
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(
-          "Log out",
-        ),
-        content: Text(
-          "Are you sure you want to log out of Aureli?",
-        ),
+        title: Text(atRisk ? 'Unsynced transactions' : 'Log out'),
+        content: Text(atRisk
+            ? 'Logging out clears this phone’s saved data. Any unsynced '
+              'transactions will be lost. Sync first to keep them.'
+            : 'Are you sure you want to log out of Aureli?'),
         actions: [
+          if (atRisk)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                transactions.syncNow();
+              },
+              child: const Text('Sync now'),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text("Cancel",
@@ -542,7 +561,7 @@ class _ProfileViewState extends State<ProfileView> {
             style: FilledButton.styleFrom(
                 backgroundColor: context.tokens.coral,
                 foregroundColor: Colors.white),
-            child: const Text('Log out'),
+            child: Text(atRisk ? 'Log out and clear data' : 'Log out'),
           ),
         ],
       ),

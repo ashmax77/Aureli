@@ -25,6 +25,28 @@ class SnapshotCacheService {
   static String key(String userId, String resource) =>
       'aureli:$userId:$resource';
 
+  static String monthKey(String resource, int year, int month) =>
+      '$resource-$year-$month';
+
+  // Older builds kept one month under the resource name. Never reuse it
+  // for a different month, even during a rapid series of month changes.
+  static Future<CachedSnapshot?> readMonth({
+    required String userId,
+    required String resource,
+    required int year,
+    required int month,
+  }) async {
+    final snapshot = await read(
+          userId: userId,
+          resource: monthKey(resource, year, month),
+        ) ??
+        await read(userId: userId, resource: resource);
+    final data = snapshot?.data;
+    if (snapshot?.schemaVersion != currentSchemaVersion || data is! Map ||
+        data['year'] != year || data['month'] != month) return null;
+    return snapshot;
+  }
+
   static Future<CachedSnapshot?> read({
     required String userId,
     required String resource,

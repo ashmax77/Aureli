@@ -636,8 +636,10 @@ class _BudgetsViewState extends State<BudgetsView> {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          await budgetProvider.fetchSummary();
-          await transactionProvider.fetchCategories();
+          await Future.wait([
+            budgetProvider.fetchSummary(force: true),
+            transactionProvider.fetchCategories(force: true),
+          ]);
         },
         color: context.tokens.emerald,
         child: SingleChildScrollView(
@@ -680,6 +682,19 @@ class _BudgetsViewState extends State<BudgetsView> {
               ),
               SizedBox(height: 16),
 
+              if (budgetProvider.isLoading)
+                const LinearProgressIndicator(minHeight: 2),
+              if (summary == null)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    budgetProvider.isLoading || budgetProvider.errorMessage == null
+                        ? 'Loading this month’s summary…'
+                        : budgetProvider.errorMessage!,
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              else
               // Spendable Allowance & Locked Savings Breakdown Card
               GlassCard(
                 padding: EdgeInsets.all(16),

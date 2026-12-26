@@ -41,10 +41,11 @@ class _OfflineAwareShellState extends State<OfflineAwareShell>
     final debt = Provider.of<DebtProvider>(context, listen: false);
     final lifetime = Provider.of<LifetimeProvider>(context, listen: false);
     _refreshDependents = () {
-      budget.fetchSummary(force: true); // Budgets and analytics
-      budget.fetchDashboardSummary(force: true); // Dashboard
+      budget.fetchSummary(force: true); // Shared by dashboard, budgets and analytics.
       debt.fetchSummary(force: true);
-      lifetime.fetchLifetimeData(year: lifetime.selectedYear); // Lifetime tab
+      if (lifetime.hasRequestedData) {
+        lifetime.fetchLifetimeData(year: lifetime.selectedYear);
+      }
     };
     _transactions.onFinancialDataChanged = _refreshDependents;
 
