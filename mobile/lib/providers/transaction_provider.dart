@@ -28,7 +28,24 @@ class TransactionProvider with ChangeNotifier {
   // Keep a separate unfiltered copy so an offline search never destroys
   // the user's history or returns a previous search's results.
   List<TransactionModel> _monthRows = [];
-  late Future<void> _monthLoad;
+  Future<void>? _monthLoad;
+
+  void _startMonthLoad() {
+    final read = _loadCachedMonth();
+    _monthLoad = read;
+    read.whenComplete(() {
+      if (identical(_monthLoad, read)) _monthLoad = null;
+    });
+  }
+
+  Future<void> _waitForSnapshot() async {
+    // A slow keystore must not stall reads or prevent queue reconciliation.
+    // The snapshot loader independently guards against newer network data.
+    final pending = _monthLoad;
+    if (pending != null) {
+      await pending.timeout(const Duration(milliseconds: 700), onTimeout: () {});
+    }
+  }
   DateTime? _lastNetworkRead;
   String? _listNotice;
   String? get listNotice => _listNotice;
@@ -123,7 +140,7 @@ class TransactionProvider with ChangeNotifier {
     _monthRows = [];
     _serverTransactions = [];
     _lastUpdatedAt = _lastNetworkRead = null;
-    _monthLoad = _loadCachedMonth();
+    _startMonthLoad();
     _currentPage = 0;
     _hasMore = true;
     fetchTransactions(refresh: true);
@@ -138,7 +155,7 @@ class TransactionProvider with ChangeNotifier {
     this.onFinancialDataChanged,
     this.retryDelay = const Duration(seconds: 30),
   }) {
-    _monthLoad = _loadCachedMonth();
+    _startMonthLoad();
     _loadCachedData();
     _loadPendingFromQueue();
     _connectivitySubscription = connectivityChanges?.listen((online) {
@@ -350,19 +367,23 @@ class TransactionProvider with ChangeNotifier {
     }
   }
 
-  Future<void> _saveCachedTransactions() async {
+  Future<void> _saveCachedTransactions() =>
+      _writeMonth(_selectedYear, _selectedMonth, _monthRows, _lastUpdatedAt);
+
+  Future<void> _writeMonth(int year, int month, List<TransactionModel> rows,
+      DateTime? confirmedAt) async {
     try {
       final userId = _apiService.currentUserId;
-      if (userId == null) return;
+      if (_disposed || userId == null) return;
       await SnapshotCacheService.write(
         userId: userId,
-        resource: SnapshotCacheService.monthKey(
-            _transactionsCacheResource, _selectedYear, _selectedMonth),
+        resource: SnapshotCacheService.monthKey(_transactionsCacheResource, year, month),
+        savedAt: confirmedAt,
         data: {
-          'year': _selectedYear,
-          'month': _selectedMonth,
-          // Server data only: pending items live in the offline queue, not the snapshot.
-          'transactions': _monthRows.map((t) => t.toJson()).toList(),
+          'year': year,
+          'month': month,
+          // A queued item must never become a confirmed snapshot row.
+          'transactions': rows.map((t) => t.toJson()).toList(),
         },
       );
     } catch (e) {
@@ -572,7 +593,7 @@ class TransactionProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      if (owner != null) await _monthLoad;
+      if (owner != null) await _waitForSnapshot();
       if (!active()) return;
       if (_networkAvailable == false) {
         _listUnavailable(offline: true);
@@ -704,16 +725,20 @@ class TransactionProvider with ChangeNotifier {
         _unconfirmedCreate = null;
         // A 201 is final. Keep its receipt visible even if the list refresh
         // fails, and do not hold the form open for a second network trip.
-        await _monthLoad;
+        await _waitForSnapshot();
         if (_disposed || owner != _apiService.currentUserId) {
           return TransactionCreateResult.success;
         }
-        _applyReceipt(null, response);
-        await _saveCachedTransactions();
+        final received = await _applyReceipt(null, response);
         if (_disposed || owner != _apiService.currentUserId) {
           return TransactionCreateResult.success;
         }
-        unawaited(_refreshAfterCreate());
+        if (received) {
+          unawaited(_refreshAfterCreate());
+        } else {
+          // Legacy responses without the saved row need a read to display it.
+          await _refreshAfterCreate();
+        }
         try {
           onFinancialDataChanged?.call();
         } catch (e) {
@@ -844,7 +869,6 @@ class TransactionProvider with ChangeNotifier {
   Future<bool> _runSync(bool force) async {
     final owner = _apiService.currentUserId;
     bool active() => !_disposed && owner == _apiService.currentUserId;
-    await _monthLoad;
     var synced = false;
     var transient = false;
     final attempted = <int>{};
@@ -877,7 +901,9 @@ class TransactionProvider with ChangeNotifier {
           if (response.statusCode == 201) {
             await OfflineQueueService.removeTransaction(id);
             if (!active()) return false;
-            _applyReceipt(id, response);
+            await _waitForSnapshot();
+            if (!active()) return false;
+            await _applyReceipt(id, response);
             synced = progressed = true;
             _isOffline = false;
           } else if (_isTransientFailure(response)) {
@@ -911,8 +937,6 @@ class TransactionProvider with ChangeNotifier {
       _retryTimer?.cancel();
     }
     if (synced) {
-      await _saveCachedTransactions();
-      if (!active()) return false;
       onFinancialDataChanged?.call();
       await fetchTransactions(refresh: true);
       if (_pendingEntries.isNotEmpty && active()) _scheduleRetry();
@@ -920,25 +944,61 @@ class TransactionProvider with ChangeNotifier {
     return synced;
   }
 
-  // The POST receipt is authoritative even if connectivity drops again
-  // before the list can refresh. Replace the pending row, never append twice.
-  void _applyReceipt(int? localId, http.Response response) {
+  // A receipt belongs to its transaction date, even if the user is
+  // browsing a different month when a queued save finishes.
+  Future<bool> _applyReceipt(int? localId, http.Response response) async {
+    var received = false;
     if (localId != null) _pendingEntries.removeWhere((row) => row['id'] == localId);
     try {
       final saved = TransactionModel.fromJson(
           jsonDecode(response.body) as Map<String, dynamic>);
-      if (saved.transactionDate.year == _selectedYear &&
-          saved.transactionDate.month == _selectedMonth) {
-        _monthRows.removeWhere((tx) => tx.id == saved.id);
-        _monthRows.insert(0, saved);
-      }
-      _serverTransactions.removeWhere((tx) => tx.id == saved.id);
-      if (_matchesCurrentView(saved)) _serverTransactions.insert(0, saved);
+      await _recordChange(saved.id, saved: saved);
+      received = true;
     } catch (_) {
       // Older servers may omit the response body. Refresh below in that case.
     }
     _rebuildDisplay();
     _errorMessage = null;
+    return received;
+  }
+
+  Future<void> _recordChange(int id, {TransactionModel? saved}) async {
+    final owner = _apiService.currentUserId;
+    final dates = <DateTime>{
+      for (final t in [..._monthRows, ..._serverTransactions])
+        if (t.id == id) DateTime(t.transactionDate.year, t.transactionDate.month),
+      if (saved != null) DateTime(saved.transactionDate.year, saved.transactionDate.month),
+    };
+    // Supersede a list read issued before the server committed this change.
+    _transactionRequestGeneration++;
+    _isLoading = false;
+    _serverTransactions.removeWhere((t) => t.id == id);
+    if (saved != null && _matchesCurrentView(saved)) _serverTransactions.insert(0, saved);
+    _rebuildDisplay();
+    if (owner == null) return;
+    for (final date in dates) {
+      if (_disposed || _apiService.currentUserId != owner) return;
+      final year = date.year, month = date.month;
+      final visible = _selectedYear == year && _selectedMonth == month;
+      final other = visible ? null : await SnapshotCacheService.readMonth(
+        userId: owner,
+        resource: _transactionsCacheResource,
+        year: year,
+        month: month,
+      );
+      if (_disposed || _apiService.currentUserId != owner) return;
+      final rows = visible ? _monthRows :
+          ((other?.data['transactions'] as List?) ?? [])
+              .map((e) => TransactionModel.fromJson(e as Map<String, dynamic>)).toList();
+      rows.removeWhere((t) => t.id == id);
+      if (saved != null && saved.transactionDate.year == year &&
+          saved.transactionDate.month == month) {
+        final index = rows.indexWhere((t) => !t.transactionDate.isAfter(saved.transactionDate));
+        rows.insert(index < 0 ? rows.length : index, saved);
+      }
+      // Changing one row does not make an older snapshot fully current.
+      await _writeMonth(year, month, rows, visible ? _lastUpdatedAt : other?.savedAt);
+    }
   }
 
   /// Connection dropped, timed out, or a gateway/rate-limit/auth hiccup: nothing is wrong
@@ -1060,6 +1120,7 @@ class TransactionProvider with ChangeNotifier {
 
       if (response.statusCode == 200) {
         _isOffline = false;
+        await _applyReceipt(null, response);
         await fetchTransactions(refresh: true);
         onFinancialDataChanged?.call();
         return true;
@@ -1095,6 +1156,11 @@ class TransactionProvider with ChangeNotifier {
           response.statusCode == 200 ||
           response.statusCode == 404) {
         _isOffline = false;
+        try {
+          await _recordChange(id);
+        } catch (_) {
+          // The server has already confirmed the deletion.
+        }
         await fetchTransactions(refresh: true);
         onFinancialDataChanged?.call();
         return true;

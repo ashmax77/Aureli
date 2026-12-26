@@ -412,6 +412,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                                     style: AppText.title2
                                         .copyWith(color: context.tokens.ink)),
                                 const SizedBox(height: 2),
+                                if (summary != null) ...[
                                 Money(
                                   totalExpenses,
                                   style: AppText.title1,
@@ -419,6 +420,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                                 Text('spent this month',
                                     style: AppText.caption.copyWith(
                                         color: context.tokens.inkMuted)),
+                                ],
                               ],
                             ),
                           ),
@@ -432,6 +434,12 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                     ),
                     const SizedBox(height: 12),
 
+                    if (summary == null)
+                      Text(
+                        budgetProvider.errorMessage ?? 'Loading this month’s summary…',
+                        textAlign: TextAlign.center,
+                      )
+                    else ...[
                     SegmentToggle<bool>(
                       selected: _isWeeklyView,
                       segments: const [
@@ -884,6 +892,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                     ] else ...[
                       // WEEKLY VIEW
                       _buildWeeklyChart(context, budgetProvider),
+                    ],
                     ],
                     SizedBox(height: 100), // Safe scroll space
                   ],

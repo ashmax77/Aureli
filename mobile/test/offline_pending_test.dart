@@ -196,8 +196,9 @@ void main() {
 
   testWidgets('transaction list shows a Pending sync badge for queued items', (tester) async {
     final api = FakeServerApi()..online = false;
-    final provider = TransactionProvider(api);
+    late TransactionProvider provider;
     await tester.runAsync(() async {
+      provider = TransactionProvider(api);
       await settle();
       await saveOffline(provider, note: 'taxi home');
     });
@@ -214,8 +215,9 @@ void main() {
 
   testWidgets('a rejected pending item reads "Sync failed"', (tester) async {
     final api = FakeServerApi();
-    final provider = TransactionProvider(api);
+    late TransactionProvider provider;
     await tester.runAsync(() async {
+      provider = TransactionProvider(api);
       await settle();
       api.failPosts = true;
       await saveOffline(provider, note: 'rent');

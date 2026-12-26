@@ -178,6 +178,42 @@ void main() {
     expect(api.postCount, 1);
   });
 
+  test('a replay is cached for its own month when the current list is throttled', () async {
+    final api = _Server()..busy = true;
+    final now = DateTime.now();
+    final older = DateTime(now.year, now.month - 1, 1);
+    final p = TransactionProvider(api);
+    await p.saveTransactionOffline(
+      type: TransactionType.EXPENSE, categoryId: 1, amount: 55, date: older,
+      paymentMethod: PaymentMethod.CASH, note: 'previous month',
+    );
+    await p.syncNow();
+    expect(p.pendingCount, 0);
+    expect(p.transactions, isEmpty);
+    p.dispose();
+    final restarted = TransactionProvider(api..online = false);
+    addTearDown(restarted.dispose);
+    restarted.changeMonth(older.year, older.month);
+    await settle();
+    expect(restarted.transactions.single.note, 'previous month');
+    expect(restarted.transactions.single.isPending, isFalse);
+  });
+
+  test('a successful delete stays deleted if the next GET fails', () async {
+    final api = _Server();
+    seedServerTransaction(api, id: 43);
+    final p = TransactionProvider(api);
+    await p.ensureTransactions();
+    api.busy = true;
+    expect(await p.deleteTransaction(43), isTrue);
+    expect(p.transactions, isEmpty);
+    p.dispose();
+    final restarted = TransactionProvider(api..online = false);
+    addTearDown(restarted.dispose);
+    await settle();
+    expect(restarted.transactions, isEmpty);
+  });
+
   test('budget month change never shows another month’s totals offline', () async {
     final api = _Server();
     final now = DateTime.now();

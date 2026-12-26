@@ -209,8 +209,9 @@ void main() {
         );
       });
       final api = FakeServerApi()..online = false;
-      final provider = TransactionProvider(api);
+      late TransactionProvider provider;
       await tester.runAsync(() async {
+        provider = TransactionProvider(api);
         await settle();
         await provider.fetchTransactions(refresh: true); // learns the server is unreachable
       });
@@ -226,8 +227,9 @@ void main() {
 
     testWidgets('does not invent an age when none is known', (tester) async {
       final api = FakeServerApi()..online = false;
-      final provider = TransactionProvider(api);
+      late TransactionProvider provider;
       await tester.runAsync(() async {
+        provider = TransactionProvider(api);
         await settle();
         await _saveOffline(provider);
         await provider.fetchTransactions(refresh: true);

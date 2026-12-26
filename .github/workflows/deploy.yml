@@ -63,15 +63,19 @@ jobs:
           flutter pub get
 
       - name: Test offline saves, replay and dashboard refresh
+        timeout-minutes: 5
         working-directory: mobile
         run: >-
-          flutter test --no-pub
+          flutter test --no-pub --reporter expanded
           test/offline_recovery_test.dart test/offline_sync_test.dart
           test/offline_queue_service_test.dart test/offline_pending_test.dart
           test/offline_ui_test.dart test/offline_shell_test.dart
           test/create_refresh_failure_test.dart test/transaction_provider_test.dart
           test/restart_cache_test.dart test/budget_summary_shared_test.dart
           test/server_warmup_test.dart test/transaction_recovery_test.dart
+          test/network_snapshot_test.dart test/transaction_model_cache_test.dart
+          test/online_only_actions_test.dart test/online_only_writes_test.dart
+          test/transaction_edit_delete_test.dart
 
       - name: Inject google-services.json from Secret
         env:
