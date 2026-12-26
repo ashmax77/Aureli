@@ -26,7 +26,7 @@ jobs:
       - name: Build with Maven
         run: |
           cd backend
-          mvn clean package -DskipTests
+          mvn clean package -Dtest=FiltersTest
 
   # 2. Mobile Android Release APK Job for Beta Testers
   build-mobile-apk:
@@ -71,7 +71,7 @@ jobs:
           test/offline_ui_test.dart test/offline_shell_test.dart
           test/create_refresh_failure_test.dart test/transaction_provider_test.dart
           test/restart_cache_test.dart test/budget_summary_shared_test.dart
-          test/server_warmup_test.dart
+          test/server_warmup_test.dart test/transaction_recovery_test.dart
 
       - name: Inject google-services.json from Secret
         env:

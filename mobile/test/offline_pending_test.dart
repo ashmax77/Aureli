@@ -16,7 +16,7 @@ class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-Widget _listApp(TransactionProvider provider) => MultiProvider(
+Widget listAppForTest(TransactionProvider provider) => MultiProvider(
       providers: [
         ChangeNotifierProvider<TransactionProvider>.value(value: provider),
         ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
@@ -187,7 +187,7 @@ void main() {
       await settle();
 
       final cacheEntries = store.entries
-          .where((e) => e.key == 'aureli:user-1:transactions')
+          .where((e) => e.key.startsWith('aureli:user-1:transactions'))
           .map((e) => e.value);
       expect(cacheEntries, isNotEmpty, reason: 'a snapshot was written');
       expect(cacheEntries.any((v) => v.contains('secret-pending-note')), isFalse);
@@ -202,7 +202,7 @@ void main() {
       await saveOffline(provider, note: 'taxi home');
     });
 
-    await tester.pumpWidget(_listApp(provider));
+    await tester.pumpWidget(listAppForTest(provider));
     await tester.pumpAndSettle();
 
     expect(find.text('taxi home'), findsOneWidget);
@@ -222,7 +222,7 @@ void main() {
       await provider.syncOfflineQueue();
     });
 
-    await tester.pumpWidget(_listApp(provider));
+    await tester.pumpWidget(listAppForTest(provider));
     await tester.pumpAndSettle();
 
     expect(find.text('Sync failed - will retry - hold to discard'), findsOneWidget);

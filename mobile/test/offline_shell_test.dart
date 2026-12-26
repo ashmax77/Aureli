@@ -406,7 +406,7 @@ void main() {
       await _finish(tester, h);
     });
 
-    testWidgets('an online save refreshes every summary the tabs show', (tester) async {
+    testWidgets('one shared summary refresh, no requests for unopened lifetime tab', (tester) async {
       final api = FakeServerApi();
       final h = _Harness(api);
       await tester.pumpWidget(h.app());
@@ -425,9 +425,9 @@ void main() {
         await settle(150);
       });
 
-      // Budgets/analytics and the dashboard both read /budgets/summary; there's one request each.
-      expect(api.getPaths.where((p) => p == '/budgets/summary'), hasLength(2));
-      expect(api.getPaths, containsAll(['/debts/summary', '/lifetime/stats']));
+      expect(api.getPaths.where((p) => p == '/budgets/summary'), hasLength(1));
+      expect(api.getPaths, contains('/debts/summary'));
+      expect(api.getPaths.where((p) => p.startsWith('/lifetime')), isEmpty);
       await _finish(tester, h);
     });
 

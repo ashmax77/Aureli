@@ -377,10 +377,10 @@ class _AnalyticsViewState extends State<AnalyticsView> {
       appBar: AppBar(
         title: const Text('Analytics'),
       ),
-      body: budgetProvider.isLoading
+      body: budgetProvider.isLoading && summary == null
           ? Center(child: CircularProgressIndicator(color: context.tokens.emerald))
           : RefreshIndicator(
-              onRefresh: () => budgetProvider.fetchSummary(),
+              onRefresh: () => budgetProvider.fetchSummary(force: true),
               color: context.tokens.emerald,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),

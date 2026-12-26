@@ -140,6 +140,62 @@ void main() {
     });
   });
 
+  group('request pacing', () {
+    test('a hung health check does not block a working API', () async {
+      final health = Completer<http.Response>();
+      final api = ApiService(_QuietGateway(), client: MockClient((request) async {
+        if (_isHealth(request)) return health.future;
+        return http.Response('[]', 200);
+      }));
+      final response = await api.get('/transactions').timeout(const Duration(seconds: 4));
+      expect(response.statusCode, 200);
+      expect(health.isCompleted, isFalse);
+      health.complete(http.Response('ok', 200));
+    });
+
+    test('duplicate reads share one delayed retry on a short throttle', () async {
+      var reads = 0;
+      final watch = Stopwatch()..start();
+      final api = ApiService(_QuietGateway(), client: MockClient((request) async {
+        if (_isHealth(request)) return http.Response('ok', 200);
+        reads++;
+        return reads == 1
+            ? http.Response('', 429, headers: {'Retry-After': '1'})
+            : http.Response('[]', 200);
+      }));
+      final results = await Future.wait([api.get('/transactions'), api.get('/transactions')]);
+      expect(results.map((r) => r.statusCode), [200, 200]);
+      expect(watch.elapsedMilliseconds, greaterThanOrEqualTo(990));
+      expect(reads, 2);
+      expect(api.metrics.retryCount, 1);
+    });
+
+    test('a long Retry-After covers other endpoints and prevents write replays', () async {
+      final calls = <String>[];
+      final api = ApiService(_QuietGateway(), client: MockClient((request) async {
+        if (_isHealth(request)) return http.Response('ok', 200);
+        calls.add(request.method);
+        return http.Response('', 429, headers: {'Retry-After': '60'});
+      }));
+      expect((await api.post('/transactions', {})).statusCode, 429);
+      expect((await api.get('/budgets/summary')).statusCode, 429);
+      expect((await api.post('/transactions', {})).statusCode, 429);
+      expect(calls, ['POST']);
+    });
+
+    test('missing retry header backs off once, then hands control to the UI', () async {
+      var count = 0;
+      final api = ApiService(_QuietGateway(), client: MockClient((request) async {
+        if (_isHealth(request)) return http.Response('ok', 200);
+        count++;
+        return http.Response('', 429);
+      }));
+      expect((await api.get('/transactions')).statusCode, 429);
+      expect(count, 2);
+      expect(api.metrics.retryCount, 1);
+    });
+  });
+
   group('ConnectingView', () {
     testWidgets('explains a long wait only after a few seconds', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: ConnectingView()));

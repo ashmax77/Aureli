@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../providers/auth_provider.dart';
 import '../providers/budget_provider.dart';
-import '../providers/transaction_provider.dart';
 import '../providers/scheduled_transaction_provider.dart';
 import '../providers/debt_provider.dart';
 import 'dashboard/dashboard_view.dart';
@@ -64,6 +63,16 @@ const List<NavBarDestination> _navDestinations = [
 
 class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
   int _currentIndex = 0;
+  final _visited = <int>{0};
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    setState(() {
+      _visited.add(index);
+      _currentIndex = index;
+    });
+  }
+
   final FirebaseMessaging _fcm = FirebaseMessaging.instance;
 
   late final List<Widget> _screens;
@@ -73,9 +82,9 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
     super.initState();
     _screens = [
       DashboardView(
-        onViewTransactions: () => setState(() => _currentIndex = 1),
-        onViewBudgets: () => setState(() => _currentIndex = 2),
-        onViewAnalytics: () => setState(() => _currentIndex = 3),
+        onViewTransactions: () => _selectTab(1),
+        onViewBudgets: () => _selectTab(2),
+        onViewAnalytics: () => _selectTab(3),
       ),
       const TransactionListView(),
       const BudgetsView(),
@@ -151,7 +160,6 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
 
   void _showQuickActionSheet(BuildContext context) {
     final budgetProv = Provider.of<BudgetProvider>(context, listen: false);
-    final txProv = Provider.of<TransactionProvider>(context, listen: false);
     final schedProv =
         Provider.of<ScheduledTransactionProvider>(context, listen: false);
     final debtProv = Provider.of<DebtProvider>(context, listen: false);
@@ -211,13 +219,7 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
                     isScrollControlled: true,
                     backgroundColor: Colors.transparent,
                     builder: (context) => const AddTransactionSheet(),
-                  ).then((success) {
-                    if (success == true) {
-                      budgetProv.fetchSummary();
-                      txProv.fetchTransactions(refresh: true);
-                      debtProv.fetchSummary();
-                    }
-                  });
+                  );
                 },
               ),
               SizedBox(height: 8),
@@ -305,7 +307,10 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
                     child: OfflineAwareShell(
                       child: IndexedStack(
                         index: _currentIndex,
-                        children: _screens,
+                        children: [
+                          for (var i = 0; i < _screens.length; i++)
+                            _visited.contains(i) ? _screens[i] : const SizedBox.shrink(),
+                        ],
                       ),
                     ),
                   ),
@@ -325,17 +330,7 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
       bottomNavigationBar: AnimatedNavBar(
         currentIndex: _currentIndex,
         destinations: _navDestinations,
-        onTap: (index) {
-          if (index == 0 && _currentIndex != 0) {
-            Provider.of<BudgetProvider>(context, listen: false)
-                .fetchSummary();
-            Provider.of<TransactionProvider>(context, listen: false)
-                .fetchTransactions(refresh: true);
-            Provider.of<DebtProvider>(context, listen: false)
-                .fetchSummary();
-          }
-          setState(() => _currentIndex = index);
-        },
+        onTap: _selectTab,
       ),
     );
   }

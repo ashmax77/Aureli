@@ -97,7 +97,11 @@ class LifetimeProvider with ChangeNotifier {
     }
   }
 
+  bool _requested = false;
+  bool get hasRequestedData => _requested;
+
   Future<void> fetchLifetimeData({int? year}) async {
+    _requested = true;
     _selectedYear = year;
     _isLoading = true;
     _errorMessage = null;

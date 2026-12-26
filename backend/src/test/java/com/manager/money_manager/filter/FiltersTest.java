@@ -97,6 +97,9 @@ class FiltersTest {
         }
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(request, response, new MockFilterChain());
+        if (response.getStatus() == 429) {
+            assertEquals("1", response.getHeader("Retry-After"));
+        }
         return response.getStatus();
     }
 

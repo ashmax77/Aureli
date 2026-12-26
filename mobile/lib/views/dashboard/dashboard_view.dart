@@ -57,14 +57,14 @@ class _DashboardViewState extends State<DashboardView> {
           Provider.of<ScheduledTransactionProvider>(context, listen: false);
       final debtProv = Provider.of<DebtProvider>(context, listen: false);
 
-      // Priority 1: Primary visible dashboard metrics (instant visual load)
+      // The add sheet needs categories even while the summary is loading.
+      txProv.fetchCategories();
       Future.wait([
         budgetProv.fetchDashboardSummary(),
-        txProv.fetchTransactions(refresh: true),
+        txProv.ensureTransactions(),
       ]).then((_) {
         // Priority 2: Stagger non-critical background data to prevent bandwidth contention on slow networks
         if (mounted) {
-          txProv.fetchCategories();
           schedProv.fetchScheduledTransactions();
           debtProv.fetchSummary();
         }
@@ -106,6 +106,9 @@ class _DashboardViewState extends State<DashboardView> {
       newMonth,
       registrationDate: authProvider.userModel?.createdAt,
       dashboardOnly: true,
+    );
+    context.read<TransactionProvider>().changeMonth(
+      newYear, newMonth, registrationDate: authProvider.userModel?.createdAt,
     );
   }
 
@@ -526,8 +529,10 @@ class _DashboardViewState extends State<DashboardView> {
     final displayTop = topCategories.take(3).toList();
 
     // Recent expenses
-    final recentExpenses = transactionProvider.transactions
-        .where((t) => t.type == TransactionType.EXPENSE)
+    final recentExpenses = transactionProvider.recentTransactions
+        .where((t) => t.type == TransactionType.EXPENSE &&
+            t.transactionDate.year == budgetProvider.selectedYear &&
+            t.transactionDate.month == budgetProvider.selectedMonth)
         .take(3)
         .toList();
 
@@ -548,11 +553,7 @@ class _DashboardViewState extends State<DashboardView> {
         elevation: 0,
         actions: const [UserProfileAvatarIcon()],
       ),
-      body: budgetProvider.isLoading
-          ? Center(
-              child: CircularProgressIndicator(color: context.tokens.emerald),
-            )
-          : RefreshIndicator(
+      body: RefreshIndicator(
               onRefresh: () async {
                 final budgetProv =
                     Provider.of<BudgetProvider>(context, listen: false);
@@ -565,6 +566,7 @@ class _DashboardViewState extends State<DashboardView> {
                   budgetProv.fetchDashboardSummary(force: true),
                   txProv.fetchTransactions(refresh: true),
                   schedProv.fetchScheduledTransactions(),
+                  txProv.fetchCategories(),
                 ]);
               },
               color: context.tokens.emerald,
@@ -624,6 +626,28 @@ class _DashboardViewState extends State<DashboardView> {
                         ),
                       ),
 
+                    if (budgetProvider.isLoading)
+                      const LinearProgressIndicator(minHeight: 2),
+                    if (summary == null)
+                      GlassCard(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: [
+                            Text(
+                              budgetProvider.isLoading || budgetProvider.errorMessage == null
+                                  ? 'Loading this month’s summary…'
+                                  : budgetProvider.errorMessage!,
+                              textAlign: TextAlign.center,
+                            ),
+                            if (!budgetProvider.isLoading && budgetProvider.errorMessage != null)
+                              TextButton(
+                                onPressed: () => budgetProvider.fetchDashboardSummary(force: true),
+                                child: const Text('Retry'),
+                              ),
+                          ],
+                        ),
+                      )
+                    else ...[
                     // 2. Spending hero: the month at a glance, tinted by budget state
                     SpendingHero(
                       monthLabel: monthName,
@@ -725,6 +749,7 @@ class _DashboardViewState extends State<DashboardView> {
                     ),
                     const SizedBox(height: 24),
 
+                    ],
                     // 5. Recent expenses
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -740,7 +765,13 @@ class _DashboardViewState extends State<DashboardView> {
                             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                             child: Center(
                               child: Text(
-                                'No recent expenses logged',
+                                transactionProvider.isLoading
+                                    ? 'Loading recent expenses…'
+                                    : transactionProvider.lastUpdatedAt == null ||
+                                            transactionProvider.selectedYear != budgetProvider.selectedYear ||
+                                            transactionProvider.selectedMonth != budgetProvider.selectedMonth
+                                        ? 'Open Transactions to load this month'
+                                        : 'No recent expenses logged',
                                 style: AppText.bodySmall.copyWith(color: context.tokens.inkMuted),
                               ),
                             ),
@@ -1059,68 +1090,27 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         setState(() => _isSaving = false);
         Navigator.pop(context, true);
       } else if (result == TransactionCreateResult.networkError) {
-        // DO NOT unlock the button here. Keep it locked while the dialog is visible.
-        final bool? shouldSaveOffline = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false, // Force the user to make a choice
-          builder: (ctx) => AlertDialog(
-            title: Text('Network Error'),
-            content: Text(
-                'Failed to connect to the server. Do you want to save this transaction offline? It will be synced automatically when the connection is restored.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text('Save Offline'),
-              ),
-            ],
-          ),
-        );
-
-        if (shouldSaveOffline == true) {
-          try {
-            await transactionProvider.saveTransactionOffline(
-              type: _type,
-              categoryId: _selectedCategoryId!,
-              amount: amount,
-              date: _selectedDate,
-              paymentMethod: _paymentMethod,
-              note: note,
-              isSavingsEnabled:
-                  _type == TransactionType.INCOME ? _isSavingsEnabled : null,
-              savingsRate: (_type == TransactionType.INCOME && _isSavingsEnabled)
-                  ? _savingsRate
-                  : null,
-            );
-          } on OfflineStorageException {
-            if (!mounted) return;
-            setState(() {
-              _isSaving = false;
-              _isSubmitted = false;
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Could not confirm the offline save. Your entry is still here. '
-                  'Check device storage and try again.',
-                ),
-              ),
-            );
-            return;
-          }
-          if (mounted) Navigator.pop(context, true);
-        } else {
-          // User cancelled offline save. Unlock the button so they can retry.
-          if (mounted) {
-            setState(() {
-              _isSaving = false;
-              _isSubmitted = false;
-            });
-          }
+        try {
+          await transactionProvider.queueLastCreate();
+        } on OfflineStorageException {
+          if (!mounted) return;
+          setState(() {
+            _isSaving = false;
+            _isSubmitted = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not confirm the offline save. Your entry is still here. '
+                  'Check device storage and try again.'),
+            ),
+          );
+          return;
         }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Saved on this device. Aureli will retry syncing automatically.')),
+        );
+        Navigator.pop(context, true);
       } else {
         setState(() {
           _isSaving = false;
@@ -1128,7 +1118,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(transactionProvider.errorMessage ?? "Create failed"),
+            content: Text(transactionProvider.actionErrorMessage ?? "Could not save this transaction"),
             backgroundColor: Colors.red,
           ),
         );
@@ -1366,6 +1356,14 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             ],
 
             // Category Dropdown
+            if (categories.isEmpty && transactionProvider.isCategoriesLoading)
+              const LinearProgressIndicator(minHeight: 2),
+            if (categories.isEmpty && !transactionProvider.isCategoriesLoading)
+              TextButton.icon(
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: () => transactionProvider.fetchCategories(force: true),
+                label: const Text('Connect to load categories and try again'),
+              ),
             DropdownButtonFormField<int>(
               value: _selectedCategoryId,
               dropdownColor: sheetBg,
