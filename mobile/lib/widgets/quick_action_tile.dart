@@ -35,10 +35,10 @@ class QuickActionTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: t.soft(color, brightness: Theme.of(context).brightness),
+                color: t.inputFill,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
-              child: Icon(icon, color: color, size: 20),
+              child: Icon(icon, color: t.inkSecondary, size: 20),
             ),
             const SizedBox(width: AppSpace.lg),
             Expanded(

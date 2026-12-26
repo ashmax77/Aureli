@@ -97,6 +97,7 @@ class SpendingHero extends StatelessWidget {
           ', ${(ratio * 100).round()} percent of the budget, ${state.label}');
     }
 
+    semantics.write('. Cash LKR ${formatAmount(cashSpent)}. Bank LKR ${formatAmount(bankSpent)}');
     semantics.write('. Income LKR ${formatAmount(income)}. Net cash flow LKR ${formatAmount(netCashFlow)}.');
     if (spendable != null) semantics.write(' Available LKR ${formatAmount(spendable!)}.');
 
@@ -110,7 +111,6 @@ class SpendingHero extends StatelessWidget {
         onTap: onTap,
         child: GlassCard(
           variant: GlassVariant.hero,
-          tint: hasBudget ? accent : null,
           padding: const EdgeInsets.all(AppSpace.xl),
           child: ExcludeSemantics(
             child: Column(
@@ -212,6 +212,7 @@ class SpendingHero extends StatelessWidget {
                         tone: MoneyTone.positive,
                       ),
                     ),
+                    const SizedBox(width: 16),
                     Expanded(
                       child: _Stat(
                         label: 'Net cash flow',

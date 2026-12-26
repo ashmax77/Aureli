@@ -12,7 +12,6 @@ class GlassCard extends StatelessWidget {
     super.key,
     required this.child,
     this.variant = GlassVariant.panel,
-    this.tint,
     this.borderRadius,
     this.padding,
     this.margin,
@@ -22,9 +21,6 @@ class GlassCard extends StatelessWidget {
 
   final Widget child;
   final GlassVariant variant;
-
-  /// The state colour of a [GlassVariant.hero] card.
-  final Color? tint;
 
   /// Defaults to [AppRadius.md] for a panel and [AppRadius.lg] for glass and hero.
   final double? borderRadius;

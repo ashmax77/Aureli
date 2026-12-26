@@ -138,7 +138,6 @@ void main() {
         GlassCard(variant: GlassVariant.glass, child: Text('a')),
         GlassCard(
             variant: GlassVariant.hero,
-            tint: Color(0xFF34C79F),
             child: Text('b')),
       ])));
       expect(find.byType(BackdropFilter), findsNothing);

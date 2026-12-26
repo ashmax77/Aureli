@@ -27,12 +27,14 @@ import '../../widgets/pending_sync_badge.dart';
 import '../../widgets/month_heading.dart';
 
 class DashboardView extends StatefulWidget {
+  final VoidCallback? onQuickAdd;
   final VoidCallback onViewTransactions;
   final VoidCallback onViewBudgets;
   final VoidCallback onViewAnalytics;
 
   const DashboardView({
     super.key,
+    this.onQuickAdd,
     required this.onViewTransactions,
     required this.onViewBudgets,
     required this.onViewAnalytics,
@@ -143,15 +145,11 @@ class _DashboardViewState extends State<DashboardView> {
     final today = DateTime(now.year, now.month, now.day);
     final itemDay = DateTime(date.year, date.month, date.day);
 
-    if (itemDay == today) {
-      return "Today, ${DateFormat('hh:mm a').format(date)}";
-    } else if (itemDay == today.subtract(const Duration(days: 1))) {
-      return "Yesterday, ${DateFormat('hh:mm a').format(date)}";
-    } else if (now.year == date.year) {
-      return DateFormat('MMM d, hh:mm a').format(date);
-    } else {
-      return DateFormat('MMM d, yyyy').format(date);
+    if (itemDay == today) return 'Today';
+    if (itemDay == DateTime(now.year, now.month, now.day - 1)) {
+      return 'Yesterday';
     }
+    return DateFormat(now.year == date.year ? 'd MMM' : 'd MMM yyyy').format(date);
   }
 
   Widget _buildTopCategoryCard(CategoryBudgetSummary cat, int index) {
@@ -553,7 +551,11 @@ class _DashboardViewState extends State<DashboardView> {
         ]),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        actions: const [UserProfileAvatarIcon()],
+        actions: [
+          const UserProfileAvatarIcon(),
+          if (widget.onQuickAdd != null)
+            AddAction(tooltip: 'Add transaction', onPressed: widget.onQuickAdd!),
+        ],
       ),
       body: RefreshIndicator(
               onRefresh: () async {
@@ -698,44 +700,40 @@ class _DashboardViewState extends State<DashboardView> {
 
                     if (summary != null) ...[
                       const SizedBox(height: 24),
-                    // 2.5 Savings Vault & Spendable Allowance Card
-                    SavingsVaultCard(
-                      saved: summary?.cumulativeSavings ?? 0.0,
-                      reservedThisMonth: summary?.monthlyReservedSavings ?? 0.0,
-                      ratePercent: summary?.savingsRatePercentage ?? 20.0,
-                      spendable: summary?.spendableAllowance ?? 0.0,
-                      unallocated: summary?.unallocatedAllowance ?? 0.0,
-                      goalName: _savingsGoalName,
-                      goalAmount: _savingsGoalAmount,
-                      onEditRate: () => _showSavingsRateDialog(
-                          context, summary?.savingsRatePercentage ?? 20.0),
-                      onEditGoal: () => _showSavingsGoalDialog(context),
-                    ),
-                    SizedBox(height: 16),
+                      SavingsVaultCard(
+                        saved: summary.cumulativeSavings,
+                        reservedThisMonth: summary.monthlyReservedSavings,
+                        ratePercent: summary.savingsRatePercentage,
+                        unallocated: summary.unallocatedAllowance,
+                        goalName: _savingsGoalName,
+                        goalAmount: _savingsGoalAmount,
+                        onEditRate: () => _showSavingsRateDialog(
+                            context, summary.savingsRatePercentage),
+                        onEditGoal: () => _showSavingsGoalDialog(context),
+                      ),
+                      SizedBox(height: 16),
 
-                    // 2.6 Net Debt Position Card
-                    Consumer<DebtProvider>(
-                      builder: (context, debts, _) => DebtPositionCard(
-                        netPosition: debts.summary?.netDebtPosition ?? 0.0,
-                        totalLent: debts.summary?.totalLent ?? 0.0,
-                        totalBorrowed: debts.summary?.totalBorrowed ?? 0.0,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const DebtManagementView()),
+                      Consumer<DebtProvider>(
+                        builder: (context, debts, _) => DebtPositionCard(
+                          netPosition: debts.summary?.netDebtPosition ?? 0.0,
+                          totalLent: debts.summary?.totalLent ?? 0.0,
+                          totalBorrowed: debts.summary?.totalBorrowed ?? 0.0,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const DebtManagementView()),
+                          ),
                         ),
                       ),
-                    ),
-                    SizedBox(height: 16),
+                      SizedBox(height: 16),
 
-                    // 2.7 Payment Method Spendable Allowance Card (Cash vs Bank Transfer)
-                    MethodAllowanceCard(
-                      cashAllowance: summary?.cashSpendable ?? 0.0,
-                      cashSpent: cashSpent,
-                      bankAllowance: summary?.bankTransferSpendable ?? 0.0,
-                      bankSpent: bankTransferSpent,
-                    ),
-                    SizedBox(height: 24),
+                      MethodAllowanceCard(
+                        cashAllowance: summary.cashSpendable,
+                        cashSpent: cashSpent,
+                        bankAllowance: summary.bankTransferSpendable,
+                        bankSpent: bankTransferSpent,
+                      ),
+                      SizedBox(height: 24),
 
                     // 3.5 Scheduled payments
                     Consumer<ScheduledTransactionProvider>(
@@ -786,7 +784,7 @@ class _DashboardViewState extends State<DashboardView> {
                     const SizedBox(height: 24),
 
                     ],
-                    const SizedBox(height: 80),
+                    const SizedBox(height: 28),
                   ],
                 ),
               ),

@@ -240,41 +240,33 @@ class _AppTutorialGuideState extends State<AppTutorialGuide> {
         children: [
           _buildHeroIcon(
             icon: Icons.account_balance_wallet_rounded,
-            gradientColors: [context.tokens.emerald, context.tokens.emerald],
+            accent: context.tokens.emerald,
           ),
           SizedBox(height: 14),
           Text(
-            "The Aureli wealth formula",
+            "Your monthly overview",
             textAlign: TextAlign.center,
             style: AppText.title1.copyWith(color: titleColor),
           ),
           SizedBox(height: 6),
           Text(
-            "Never guess how much money is safe to spend.",
+            "The dashboard opens on the current month.",
             textAlign: TextAlign.center,
             style: AppText.bodySmall.copyWith(color: bodyColor),
           ),
           SizedBox(height: 16),
-          _buildFormulaCard(isDark),
-          SizedBox(height: 14),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "1",
-            title: "Cumulative savings vault",
+            title: "Set money aside",
             description:
-                "Whenever income is recorded, a portion is locked into your Savings Vault to steadily build your net worth.",
+                "Choose a savings rate under Total saved. You can change it whenever you need to.",
             icon: Icons.lock_outline_rounded,
-            iconColor: context.tokens.emerald,
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "2",
-            title: "Spendable liquid allowance",
+            title: "Available to spend",
             description:
-                "The large allowance on your dashboard shows your true spendable cash after subtracting savings and upcoming bills.",
+                "This is your income after planned savings and scheduled bills. Check Total spent to see how much you’ve used.",
             icon: Icons.check_circle_outline_rounded,
-            iconColor: context.tokens.cobalt,
           ),
         ],
       ),
@@ -291,49 +283,40 @@ class _AppTutorialGuideState extends State<AppTutorialGuide> {
         children: [
           _buildHeroIcon(
             icon: Icons.add_circle_rounded,
-            gradientColors: [context.tokens.cobalt, context.tokens.cobalt],
+            accent: context.tokens.emerald,
           ),
           SizedBox(height: 14),
           Text(
-            "Log transactions & save",
+            "Add a transaction",
             textAlign: TextAlign.center,
             style: AppText.title1.copyWith(color: titleColor),
           ),
           SizedBox(height: 6),
           Text(
-            "Exact workflow to record income & expenses",
+            "Keep a record of what comes in and goes out.",
             textAlign: TextAlign.center,
             style: AppText.bodySmall.copyWith(color: bodyColor),
           ),
           SizedBox(height: 16),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "1",
-            title: "Tap the (+) quick action button",
+            title: "Open the entry form",
             description:
-                "Press the glowing (+) button at the center of the bottom bar from any tab to open the Quick Action sheet.",
+                "Tap + at the top of Transactions. From the dashboard, tap + and choose Log expense or income.",
             icon: Icons.touch_app_rounded,
-            iconColor: context.tokens.cobalt,
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "2",
-            title: "Income: savings choice toggle",
+            title: "Record income",
             description:
-                "Switch 'Reserve for Savings' ON to allocate a percentage (e.g. 20%), or toggle it OFF to keep 100% liquid for expenses.",
+                "Choose whether to set aside a share of this payment for savings.",
             icon: Icons.tune_rounded,
-            iconColor: context.tokens.emerald,
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "3",
-            title: "Expense: category deduction",
+            title: "Record an expense",
             description:
-                "Pick a category (Dining, Groceries, etc.) to deduct the spend from both your monthly category limit and your allowance.",
+                "Select the category and payment method, enter the amount and review the details.",
             icon: Icons.receipt_long_rounded,
-            iconColor: context.tokens.amber,
           ),
         ],
       ),
@@ -350,49 +333,40 @@ class _AppTutorialGuideState extends State<AppTutorialGuide> {
         children: [
           _buildHeroIcon(
             icon: Icons.pie_chart_rounded,
-            gradientColors: const [Color(0xFF7C3AED), Color(0xFFA78BFA)],
+            accent: context.tokens.emerald,
           ),
           SizedBox(height: 14),
           Text(
-            "Budgets & category limits",
+            "Category budgets",
             textAlign: TextAlign.center,
             style: AppText.title1.copyWith(color: titleColor),
           ),
           SizedBox(height: 6),
           Text(
-            "Exact workflow to control spending ceilings",
+            "Set a monthly limit for each area of spending.",
             textAlign: TextAlign.center,
             style: AppText.bodySmall.copyWith(color: bodyColor),
           ),
           SizedBox(height: 16),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "1",
-            title: "Navigate to budgets tab",
+            title: "See your limits",
             description:
-                "Tap the 3rd icon (Pie Chart) on the bottom navigation bar to review all category budgets.",
+                "Open Budgets to compare spending with each category’s limit.",
             icon: Icons.folder_open_rounded,
-            iconColor: const Color(0xFFA78BFA),
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "2",
-            title: "Tap any category to set limit",
+            title: "Change a limit",
             description:
-                "Tap Groceries, Housing, etc., to establish monthly limits. Dynamic health bars show Normal (Green), Warning (Orange), or Exceeded (Red).",
+                "Tap a category to edit its monthly limit. The amount below the bar shows what’s left or how far you’ve gone over.",
             icon: Icons.linear_scale_rounded,
-            iconColor: context.tokens.emerald,
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "3",
-            title: "Create custom categories",
+            title: "Add a category",
             description:
-                "Tap '+ Add Category' to define custom expense or income buckets tailored with personalized icons and color palettes.",
+                "Use + at the top of Budgets to create a category and pick its icon and colour.",
             icon: Icons.category_rounded,
-            iconColor: context.tokens.cobalt,
           ),
         ],
       ),
@@ -409,49 +383,40 @@ class _AppTutorialGuideState extends State<AppTutorialGuide> {
         children: [
           _buildHeroIcon(
             icon: Icons.event_repeat_rounded,
-            gradientColors: [Color(0xFF2563EB), context.tokens.cobalt],
+            accent: context.tokens.emerald,
           ),
           SizedBox(height: 14),
           Text(
-            "Scheduled bills & 1-Tap pay",
+            "Bills and loans",
             textAlign: TextAlign.center,
             style: AppText.title1.copyWith(color: titleColor),
           ),
           SizedBox(height: 6),
           Text(
-            "Automate bills & eliminate late fee surprises",
+            "Keep track of due dates and repayments.",
             textAlign: TextAlign.center,
             style: AppText.bodySmall.copyWith(color: bodyColor),
           ),
           SizedBox(height: 16),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "1",
-            title: "Schedule recurring or one-time bills",
+            title: "Schedule a payment",
             description:
-                "Add subscriptions, rent, or utilities under Weekly, Monthly, or Yearly cadences with automated push reminder alerts.",
+                "On the dashboard, tap + and choose Schedule a payment. Set a due date and choose whether it repeats.",
             icon: Icons.calendar_month_rounded,
-            iconColor: context.tokens.cobalt,
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "2",
-            title: "1-Tap 'pay now' execution",
+            title: "Mark a bill as paid",
             description:
-                "When a bill is due, tap 'Pay Now' with 1 tap. Aureli records the payment in your expense ledger and rolls recurring bills forward!",
+                "Tap Pay Now to record the expense. For recurring bills, Aureli also sets the next due date.",
             icon: Icons.payment_rounded,
-            iconColor: context.tokens.emerald,
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "3",
-            title: "Manage debts & loans",
+            title: "Track a loan",
             description:
-                "Track money owed or money lent via the Debts & Loans tracker with partial and full repayment logging.",
+                "Choose Loans & debts to record money you borrowed or lent, including partial repayments.",
             icon: Icons.handshake_rounded,
-            iconColor: context.tokens.amber,
           ),
         ],
       ),
@@ -468,49 +433,40 @@ class _AppTutorialGuideState extends State<AppTutorialGuide> {
         children: [
           _buildHeroIcon(
             icon: Icons.auto_awesome_rounded,
-            gradientColors: [Color(0xFFD97706), context.tokens.amber],
+            accent: context.tokens.emerald,
           ),
           SizedBox(height: 14),
           Text(
-            "Analytics & personalization",
+            "Reports and settings",
             textAlign: TextAlign.center,
             style: AppText.title1.copyWith(color: titleColor),
           ),
           SizedBox(height: 6),
           Text(
-            "Tailor your Aureli experience to your style",
+            "Check your spending and choose how Aureli looks.",
             textAlign: TextAlign.center,
             style: AppText.bodySmall.copyWith(color: bodyColor),
           ),
           SizedBox(height: 16),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "1",
-            title: "Analytics & trends",
+            title: "Compare months",
             description:
-                "Tap the 4th tab to visualize historical 6-month trends and category spending distribution graphs.",
+                "Open Analytics for trends and a breakdown of spending by category.",
             icon: Icons.insights_rounded,
-            iconColor: context.tokens.amber,
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "2",
-            title: "Dark & light (white) themes",
+            title: "Choose a theme",
             description:
-                "Tap your avatar (top right) → 'App theme' to toggle between obsidian glassmorphic dark mode and clean white light mode.",
+                "Tap your profile on the dashboard, then App theme. Choose Dark, Light or Match device.",
             icon: Icons.brightness_6_rounded,
-            iconColor: const Color(0xFF8B5CF6),
           ),
           SizedBox(height: 8),
           _buildWorkflowItem(
-            isDark: isDark,
-            number: "3",
-            title: "Replay this guide anytime",
+            title: "Open this tour again",
             description:
-                "Need a refresher? Open Profile → 'App guided tour' to reopen this tutorial anytime.",
+                "You’ll find App tour in your profile.",
             icon: Icons.menu_book_rounded,
-            iconColor: context.tokens.emerald,
           ),
         ],
       ),
@@ -522,9 +478,8 @@ class _AppTutorialGuideState extends State<AppTutorialGuide> {
   // ===========================================================================
   Widget _buildHeroIcon({
     required IconData icon,
-    required List<Color> gradientColors,
+    required Color accent,
   }) {
-    final accent = gradientColors.last;
     return Container(
       width: 60,
       height: 60,
@@ -536,64 +491,19 @@ class _AppTutorialGuideState extends State<AppTutorialGuide> {
     );
   }
 
-  Widget _buildFormulaCard(bool isDark) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: context.tokens.soft(context.tokens.emerald, brightness: Theme.of(context).brightness),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.calculate_rounded, color: context.tokens.emerald, size: 18),
-          SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              "Allowance = Income − Savings − Bills",
-              style: AppText.title2.copyWith(fontSize: 13, color: context.tokens.emerald),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildWorkflowItem({
-    required bool isDark,
-    required String number,
     required String title,
     required String description,
     required IconData icon,
-    required Color iconColor,
   }) {
-    final itemBg = context.tokens.inputFill;
-    final itemBorder = context.tokens.hairline;
     final titleColor = context.textPrimary;
     final bodyColor = context.tokens.inkSecondary;
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: itemBg,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: itemBorder),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: context.tokens.soft(iconColor, brightness: Theme.of(context).brightness),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: Icon(icon, color: iconColor, size: 18),
-          ),
+          Icon(icon, color: context.tokens.inkSecondary, size: 20),
           SizedBox(width: 12),
           Expanded(
             child: Column(

@@ -89,10 +89,10 @@ class AppSvgIcons {
     }
     final n = name.toLowerCase();
     if (n.contains('food') || n.contains('eat') || n.contains('grocer') || n.contains('coffee')) return 'fastfood';
-    if (n.contains('car') || n.contains('fuel') || n.contains('gas')) return 'directions_car';
+    if (n.contains('transport') || n.contains('car') || n.contains('fuel') || n.contains('gas')) return 'directions_car';
     if (n.contains('flight') || n.contains('travel') || n.contains('trip') || n.contains('holiday')) return 'flight';
     if (n.contains('rent') || n.contains('home') || n.contains('house') || n.contains('mortgage')) return 'home';
-    if (n.contains('utility') || n.contains('bill') || n.contains('water') || n.contains('power') || n.contains('electr')) return 'power';
+    if (n.contains('utilit') || n.contains('bill') || n.contains('water') || n.contains('power') || n.contains('electr')) return 'power';
     if (n.contains('shop') || n.contains('store') || n.contains('market') || n.contains('cloth')) return 'shopping_cart';
     if (n.contains('entertain') || n.contains('movie') || n.contains('fun') || n.contains('game')) return 'movie';
     if (n.contains('edu') || n.contains('school') || n.contains('study') || n.contains('college')) return 'school';

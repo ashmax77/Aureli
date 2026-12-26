@@ -637,13 +637,13 @@ class _BudgetsViewState extends State<BudgetsView> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text("Budgets",
-            style: TextStyle(
-                fontFamily: 'Manrope',
-                fontWeight: FontWeight.bold,
-                color: context.textPrimary)),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+        title: const Text('Budgets'),
+        actions: [
+          AddAction(
+            tooltip: 'Add category',
+            onPressed: () => showCategoryFormDialog(context),
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -911,15 +911,10 @@ class _BudgetsViewState extends State<BudgetsView> {
                   },
                 ),
               ],
-              SizedBox(height: 100),
+              SizedBox(height: 28),
             ],
           ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => showCategoryFormDialog(context),
-        tooltip: 'Add category',
-        child: Icon(Icons.add_rounded, size: 28),
       ),
     );
   }

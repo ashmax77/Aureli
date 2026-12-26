@@ -293,7 +293,7 @@ class _TransactionListViewState extends State<TransactionListView> {
             item.heading,
             style: AppText.label.copyWith(fontSize: 13, color: t.inkMuted),
           ),
-          if (totals.isNotEmpty)
+          if (item.showTotals && totals.isNotEmpty)
             Wrap(spacing: AppSpace.md, runSpacing: 2, children: totals),
         ],
       ),
@@ -401,6 +401,7 @@ class _TransactionListViewState extends State<TransactionListView> {
         listItems.add(
           HeaderItem(
             heading: headerText,
+            showTotals: dayTxs.length > 1,
             cashIncome: cashIncome,
             cashExpense: cashExpense,
             bankIncome: bankIncome,
@@ -418,6 +419,12 @@ class _TransactionListViewState extends State<TransactionListView> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Transactions'),
+        actions: [
+          AddAction(
+            tooltip: 'Add transaction',
+            onPressed: () => _showAddTransactionSheet(context),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -539,7 +546,7 @@ class _TransactionListViewState extends State<TransactionListView> {
                   : ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
                         controller: _scrollController,
-                        padding: EdgeInsets.only(bottom: 100),
+                        padding: EdgeInsets.only(bottom: 28),
                         itemCount: listItems.length +
                             (transactionProvider.isLoading && transactionProvider.currentPage > 0 ? 1 : 0),
                         itemBuilder: (context, index) {
@@ -650,11 +657,6 @@ class _TransactionListViewState extends State<TransactionListView> {
             ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddTransactionSheet(context),
-        tooltip: 'Add transaction',
-        child: Icon(Icons.add_rounded, size: 28),
       ),
     );
   }
@@ -952,7 +954,10 @@ class HeaderItem implements ListItem {
   final double bankIncome;
   final double bankExpense;
 
+  final bool showTotals;
+
   HeaderItem({
+    required this.showTotals,
     required this.heading,
     required this.cashIncome,
     required this.cashExpense,

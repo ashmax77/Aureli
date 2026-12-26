@@ -109,7 +109,7 @@ class _DemoApi extends FakeServerApi {
   List<Map<String, dynamic>> get _txns => [
         for (final t in [
           (101, 185000.0, 'INCOME', 9, 'Salary', 'BANK_TRANSFER', 'Monthly salary', 14),
-          (102, 25000.0, 'INCOME', 10, 'Freelance', 'BANK_TRANSFER', 'Logo project', 9),
+          (102, 25000.0, 'INCOME', 10, 'Freelance', 'CASH', 'Logo project', 9),
           (103, 45000.0, 'EXPENSE', 3, 'Rent', 'BANK_TRANSFER', 'Apartment rent', 13),
           (104, 8450.5, 'EXPENSE', 1, 'Food & Dining', 'CASH', 'Weekly groceries', 7),
           (105, 1250.0, 'EXPENSE', 2, 'Transport', 'CASH', 'Fuel', 6),
@@ -129,33 +129,36 @@ class _DemoApi extends FakeServerApi {
             'transactionDate': _day(t.$8),
             'paymentMethod': t.$6,
             'note': t.$7,
-            'createdAt': '2026-01-01T00:00:00',
+            'createdAt': DateTime.parse(_day(t.$8))
+                .add(Duration(hours: 9 + t.$1 % 11, minutes: t.$1 % 60))
+                .toUtc().toIso8601String(),
           }
       ];
 
   Map<String, dynamic> get _summary => {
         'totalIncome': 210000.0,
-        'totalExpenses': 112450.75,
-        'netCashFlow': 97549.25,
+        'totalExpenses': 83941.25,
+        'netCashFlow': 126058.75,
         'previousMonthExpenses': 98000.0,
         'savingsRatePercentage': 20.0,
         'monthlyReservedSavings': 42000.0,
         'cumulativeSavings': 214000.0,
-        'scheduledPaymentsTotal': 18500.0,
-        'spendableAllowance': 35050.0,
+        'scheduledPaymentsTotal': 63500.0,
+        'spendableAllowance': 104500.0,
         'totalAllocatedCategoryBudgets': 90000.0,
-        'unallocatedAllowance': 0.0,
-        'cashIncome': 0.0,
-        'bankTransferIncome': 210000.0,
-        'cashSpendable': 0.0,
-        'bankTransferSpendable': 35050.0,
+        'unallocatedAllowance': 14500.0,
+        'cashIncome': 25000.0,
+        'bankTransferIncome': 185000.0,
+        'cashSpendable': 20000.0,
+        'bankTransferSpendable': 84500.0,
         'cashExpenses': 17630.5,
-        'bankTransferExpenses': 94820.25,
+        'bankTransferExpenses': 66310.75,
         'categoryBudgets': [
-          {'categoryId': 1, 'categoryName': 'Food & Dining', 'budgetLimit': 20000.0, 'currentSpend': 15690.5, 'alertState': 'NORMAL', 'transactionCount': 4},
+          {'categoryId': 1, 'categoryName': 'Food & Dining', 'budgetLimit': 20000.0, 'currentSpend': 15740.5, 'alertState': 'NORMAL', 'transactionCount': 4},
           {'categoryId': 2, 'categoryName': 'Transport', 'budgetLimit': 5000.0, 'currentSpend': 1890.0, 'alertState': 'NORMAL', 'transactionCount': 2},
+          {'categoryId': 3, 'categoryName': 'Rent', 'budgetLimit': 45000.0, 'currentSpend': 45000.0, 'alertState': 'NEARING', 'transactionCount': 1},
           {'categoryId': 4, 'categoryName': 'Utilities', 'budgetLimit': 6000.0, 'currentSpend': 6320.75, 'alertState': 'EXCEEDED', 'transactionCount': 1},
-          {'categoryId': 5, 'categoryName': 'Shopping', 'budgetLimit': 25000.0, 'currentSpend': 14990.0, 'alertState': 'NORMAL', 'transactionCount': 1},
+          {'categoryId': 5, 'categoryName': 'Shopping', 'budgetLimit': 14000.0, 'currentSpend': 14990.0, 'alertState': 'EXCEEDED', 'transactionCount': 1},
         ],
       };
 
@@ -209,10 +212,12 @@ class _DemoApi extends FakeServerApi {
           {'id': 2, 'categoryId': 4, 'categoryName': 'Utilities', 'type': 'EXPENSE', 'title': 'Internet', 'amount': 4500.0,
            'dueDate': due(-1), 'paymentMethod': 'BANK_TRANSFER', 'recurringFrequency': 'MONTHLY', 'status': 'PENDING', 'reminderDaysBefore': 3},
           {'id': 3, 'categoryId': 5, 'categoryName': 'Shopping', 'type': 'EXPENSE', 'title': 'Gym membership', 'amount': 14000.0,
-           'dueDate': due(18), 'paymentMethod': 'CASH', 'recurringFrequency': 'MONTHLY', 'status': 'PENDING', 'reminderDaysBefore': 3},
+           'dueDate': due(18), 'paymentMethod': 'BANK_TRANSFER', 'recurringFrequency': 'MONTHLY', 'status': 'PENDING', 'reminderDaysBefore': 3},
         ]);
+      case '/notifications':
+        return ok({'content': [], 'last': true});
       case '/notifications/unread-count':
-        return ok({'count': 3});
+        return ok({'count': 0});
       case '/lifetime/stats':
         return ok({'totalEarned': 2460000.0, 'totalSpent': 1580000.0, 'totalSaved': 214000.0, 'netWorth': 880000.0, 'activeMonths': 14});
       case '/lifetime/achievements':
@@ -378,6 +383,12 @@ void main() {
       await _shoot(tester, '$t-13-notifications');
 
       await _mount(tester, const ProfileView(), mode);
+      await tester.tap(find.text('App theme'));
+      await _pumpFor(tester, 800);
+      expect(find.byKey(ValueKey('theme-option-${mode.name}')), findsOneWidget);
+      await _shoot(tester, '$t-6b-theme');
+      await tester.tap(find.byKey(ValueKey('theme-option-${mode.name}')));
+      await _pumpFor(tester, 800);
       await tester.tap(find.text('Security & privacy'));
       await _pumpFor(tester, 1000);
       await _shoot(tester, '$t-14-security-sheet');

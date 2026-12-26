@@ -40,3 +40,34 @@ class MonthHeading extends StatelessWidget {
     );
   }
 }
+
+/// Keep actions in the toolbar, clear of the amounts on the right of each list.
+class AddAction extends StatelessWidget {
+  const AddAction({super.key, required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 12),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        padding: const EdgeInsets.all(6),
+        icon: DecoratedBox(
+          decoration: BoxDecoration(
+            color: t.emerald,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: SizedBox.square(
+            dimension: 36,
+            child: Icon(Icons.add_rounded, size: 24, color: t.inkInverse),
+          ),
+        ),
+      ),
+    );
+  }
+}
