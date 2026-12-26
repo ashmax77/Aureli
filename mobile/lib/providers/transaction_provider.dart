@@ -735,6 +735,7 @@ class TransactionProvider with ChangeNotifier {
       return;
     }
     await _loadPendingFromQueue();
+    if (!_storageUnavailable && _pendingEntries.isEmpty) _retryTimer?.cancel();
   }
 
   // One worker owns both replay and reconciliation. A second trigger waits
@@ -747,7 +748,8 @@ class TransactionProvider with ChangeNotifier {
       _syncAgainIgnoresBackoff |= ignoreBackoff;
       return active;
     }
-    _retryTimer?.cancel();
+    // A refresh during backoff must not move the retry deadline. Keep a
+    // single timer until the queue drains, even across repeated refreshes.
     return _syncInFlight = _runSync(ignoreBackoff).whenComplete(() {
       _syncInFlight = null;
       if (_syncRequestedAgain && !_disposed) {
@@ -823,12 +825,15 @@ class TransactionProvider with ChangeNotifier {
     if (!active()) return false;
     if (transient || _storageUnavailable || _pendingEntries.isNotEmpty) {
       _scheduleRetry();
+    } else {
+      _retryTimer?.cancel();
     }
     if (synced) {
       if (!hasActiveFilters) await _saveCachedTransactions();
       if (!active()) return false;
       onFinancialDataChanged?.call();
       await fetchTransactions(refresh: true);
+      if (_pendingEntries.isNotEmpty && active()) _scheduleRetry();
     }
     return synced;
   }
@@ -860,7 +865,8 @@ class TransactionProvider with ChangeNotifier {
   void _scheduleRetry() {
     if (_disposed || (_retryTimer?.isActive ?? false)) return;
     _retryTimer = Timer(retryDelay, () {
-      unawaited(syncOfflineQueue());
+      // A running pass schedules its own follow-up if it still has work.
+      if (_syncInFlight == null) unawaited(syncOfflineQueue());
     });
   }
 
