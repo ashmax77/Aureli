@@ -24,15 +24,17 @@ import '../../services/offline_queue_service.dart';
 import '../../services/secure_storage_service.dart';
 import '../../widgets/svg_icons.dart';
 import '../../widgets/pending_sync_badge.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import '../../widgets/month_heading.dart';
 
 class DashboardView extends StatefulWidget {
+  final VoidCallback? onQuickAdd;
   final VoidCallback onViewTransactions;
   final VoidCallback onViewBudgets;
   final VoidCallback onViewAnalytics;
 
   const DashboardView({
     super.key,
+    this.onQuickAdd,
     required this.onViewTransactions,
     required this.onViewBudgets,
     required this.onViewAnalytics,
@@ -143,15 +145,11 @@ class _DashboardViewState extends State<DashboardView> {
     final today = DateTime(now.year, now.month, now.day);
     final itemDay = DateTime(date.year, date.month, date.day);
 
-    if (itemDay == today) {
-      return "Today, ${DateFormat('hh:mm a').format(date)}";
-    } else if (itemDay == today.subtract(const Duration(days: 1))) {
-      return "Yesterday, ${DateFormat('hh:mm a').format(date)}";
-    } else if (now.year == date.year) {
-      return DateFormat('MMM d, hh:mm a').format(date);
-    } else {
-      return DateFormat('MMM d, yyyy').format(date);
+    if (itemDay == today) return 'Today';
+    if (itemDay == DateTime(now.year, now.month, now.day - 1)) {
+      return 'Yesterday';
     }
+    return DateFormat(now.year == date.year ? 'd MMM' : 'd MMM yyyy').format(date);
   }
 
   Widget _buildTopCategoryCard(CategoryBudgetSummary cat, int index) {
@@ -467,7 +465,7 @@ class _DashboardViewState extends State<DashboardView> {
                         ),
                         child: Text("Save Rate Target",
                             style: TextStyle(
-                                color: context.textPrimary,
+                                color: Colors.white,
                                 fontWeight: FontWeight.bold)),
                       ),
                       SizedBox(height: 16),
@@ -541,17 +539,23 @@ class _DashboardViewState extends State<DashboardView> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(
-          "Aureli",
-          style: TextStyle(
-            fontFamily: 'Manrope',
-            fontWeight: FontWeight.bold,
-            color: textPrimary,
+        title: Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset('assets/icon/app_icon.jpg', width: 30, height: 30),
           ),
-        ),
+          const SizedBox(width: 10),
+          Text('Aureli', style: AppText.title1.copyWith(
+            fontSize: 23, letterSpacing: -.8, color: textPrimary,
+          )),
+        ]),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        actions: const [UserProfileAvatarIcon()],
+        actions: [
+          const UserProfileAvatarIcon(),
+          if (widget.onQuickAdd != null)
+            AddAction(tooltip: 'Add transaction', onPressed: widget.onQuickAdd!),
+        ],
       ),
       body: RefreshIndicator(
               onRefresh: () async {
@@ -576,41 +580,12 @@ class _DashboardViewState extends State<DashboardView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 1. Date Selector
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          icon: Icon(
-                            Icons.chevron_left_rounded,
-                            color: _canGoToPreviousMonth()
-                                ? (context.iconSecondary)
-                                : (context.divider),
-                          ),
-                          onPressed: _canGoToPreviousMonth()
-                              ? () => _changeMonth(-1)
-                              : null,
-                        ),
-                        Text(
-                          "$monthName ${budgetProvider.selectedYear}",
-                          style: TextStyle(
-                            fontFamily: 'Manrope',
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: textPrimary,
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            Icons.chevron_right_rounded,
-                            color: context.iconSecondary,
-                          ),
-                          onPressed: () => _changeMonth(1),
-                        ),
-                      ],
-                    ).animate().fade(duration: 400.ms).slideY(begin: -0.1),
-                    SizedBox(height: 12),
-
+                    MonthHeading(
+                      label: '$monthName ${budgetProvider.selectedYear}',
+                      previous: _canGoToPreviousMonth() ? () => _changeMonth(-1) : null,
+                      next: () => _changeMonth(1),
+                    ),
+                    const SizedBox(height: 8),
                     if (pending.expenses > 0 || pending.income > 0)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -648,9 +623,10 @@ class _DashboardViewState extends State<DashboardView> {
                         ),
                       )
                     else ...[
-                    // 2. Spending hero: the month at a glance, tinted by budget state
+                    // Monthly overview
                     SpendingHero(
                       monthLabel: monthName,
+                      spendable: summary.spendableAllowance,
                       spent: totalSpent,
                       income: totalIncome,
                       netCashFlow: netCashFlow,
@@ -663,44 +639,101 @@ class _DashboardViewState extends State<DashboardView> {
                     ),
                     SizedBox(height: 16),
 
-                    // 2.5 Savings Vault & Spendable Allowance Card
-                    SavingsVaultCard(
-                      saved: summary?.cumulativeSavings ?? 0.0,
-                      reservedThisMonth: summary?.monthlyReservedSavings ?? 0.0,
-                      ratePercent: summary?.savingsRatePercentage ?? 20.0,
-                      spendable: summary?.spendableAllowance ?? 0.0,
-                      unallocated: summary?.unallocatedAllowance ?? 0.0,
-                      goalName: _savingsGoalName,
-                      goalAmount: _savingsGoalAmount,
-                      onEditRate: () => _showSavingsRateDialog(
-                          context, summary?.savingsRatePercentage ?? 20.0),
-                      onEditGoal: () => _showSavingsGoalDialog(context),
-                    ).animate().fade(duration: 500.ms, delay: 300.ms).slideY(begin: 0.1),
-                    SizedBox(height: 16),
+                    ],
+                    // Latest entries stay close to the month totals.
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SectionHeader(
+                          title: 'Recent expenses',
+                          actionLabel: 'See all',
+                          onAction: widget.onViewTransactions,
+                        ),
+                        const SizedBox(height: 8),
+                        if (recentExpenses.isEmpty)
+                          GlassCard(
+                            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                            child: Center(
+                              child: Text(
+                                transactionProvider.isLoading
+                                    ? 'Loading recent expenses…'
+                                    : transactionProvider.lastUpdatedAt == null ||
+                                            transactionProvider.selectedYear != budgetProvider.selectedYear ||
+                                            transactionProvider.selectedMonth != budgetProvider.selectedMonth
+                                        ? 'Open Transactions to load this month'
+                                        : 'No recent expenses logged',
+                                style: AppText.bodySmall.copyWith(color: context.tokens.inkMuted),
+                              ),
+                            ),
+                          )
+                        else
+                          Padding(
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              children: [
+                                for (int i = 0; i < recentExpenses.length; i++) ...[
+                                  if (i > 0) const Divider(),
+                                  RecentExpenseRow(
+                                    color: recentExpenses[i].category.color,
+                                    icon: AppSvgIcons.getCategorySvg(
+                                      recentExpenses[i].category.iconKey,
+                                      recentExpenses[i].category.name,
+                                      color: recentExpenses[i].category.color,
+                                      size: 18,
+                                    ),
+                                    title: (recentExpenses[i].note != null &&
+                                            recentExpenses[i].note!.trim().isNotEmpty)
+                                        ? recentExpenses[i].note!
+                                        : recentExpenses[i].category.name,
+                                    subtitle: '${recentExpenses[i].category.name} · ${_formatExpenseDate(recentExpenses[i].transactionDate)}',
+                                    amount: recentExpenses[i].amount,
+                                    badge: recentExpenses[i].isPending
+                                        ? PendingSyncBadge(transaction: recentExpenses[i])
+                                        : null,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
 
-                    // 2.6 Net Debt Position Card
-                    Consumer<DebtProvider>(
-                      builder: (context, debts, _) => DebtPositionCard(
-                        netPosition: debts.summary?.netDebtPosition ?? 0.0,
-                        totalLent: debts.summary?.totalLent ?? 0.0,
-                        totalBorrowed: debts.summary?.totalBorrowed ?? 0.0,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const DebtManagementView()),
+                    if (summary != null) ...[
+                      const SizedBox(height: 24),
+                      SavingsVaultCard(
+                        saved: summary.cumulativeSavings,
+                        reservedThisMonth: summary.monthlyReservedSavings,
+                        ratePercent: summary.savingsRatePercentage,
+                        unallocated: summary.unallocatedAllowance,
+                        goalName: _savingsGoalName,
+                        goalAmount: _savingsGoalAmount,
+                        onEditRate: () => _showSavingsRateDialog(
+                            context, summary.savingsRatePercentage),
+                        onEditGoal: () => _showSavingsGoalDialog(context),
+                      ),
+                      SizedBox(height: 16),
+
+                      Consumer<DebtProvider>(
+                        builder: (context, debts, _) => DebtPositionCard(
+                          netPosition: debts.summary?.netDebtPosition ?? 0.0,
+                          totalLent: debts.summary?.totalLent ?? 0.0,
+                          totalBorrowed: debts.summary?.totalBorrowed ?? 0.0,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const DebtManagementView()),
+                          ),
                         ),
                       ),
-                    ).animate().fade(duration: 500.ms, delay: 400.ms).slideY(begin: 0.1),
-                    SizedBox(height: 16),
+                      SizedBox(height: 16),
 
-                    // 2.7 Payment Method Spendable Allowance Card (Cash vs Bank Transfer)
-                    MethodAllowanceCard(
-                      cashAllowance: summary?.cashSpendable ?? 0.0,
-                      cashSpent: cashSpent,
-                      bankAllowance: summary?.bankTransferSpendable ?? 0.0,
-                      bankSpent: bankTransferSpent,
-                    ).animate().fade(duration: 500.ms, delay: 500.ms).slideY(begin: 0.1),
-                    SizedBox(height: 24),
+                      MethodAllowanceCard(
+                        cashAllowance: summary.cashSpendable,
+                        cashSpent: cashSpent,
+                        bankAllowance: summary.bankTransferSpendable,
+                        bankSpent: bankTransferSpent,
+                      ),
+                      SizedBox(height: 24),
 
                     // 3.5 Scheduled payments
                     Consumer<ScheduledTransactionProvider>(
@@ -737,78 +770,21 @@ class _DashboardViewState extends State<DashboardView> {
                             ),
                           )
                         else
-                          Row(
-                            children: [
+                          GlassCard(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(children: [
                               for (int i = 0; i < displayTop.length; i++) ...[
-                                if (i > 0) const SizedBox(width: 10),
-                                Expanded(child: _buildTopCategoryCard(displayTop[i], i)),
+                                if (i > 0) const Divider(),
+                                _buildTopCategoryCard(displayTop[i], i),
                               ],
-                            ],
+                            ]),
                           ),
                       ],
                     ),
                     const SizedBox(height: 24),
 
                     ],
-                    // 5. Recent expenses
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SectionHeader(
-                          title: 'Recent expenses',
-                          actionLabel: 'See all',
-                          onAction: widget.onViewTransactions,
-                        ),
-                        const SizedBox(height: 8),
-                        if (recentExpenses.isEmpty)
-                          GlassCard(
-                            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-                            child: Center(
-                              child: Text(
-                                transactionProvider.isLoading
-                                    ? 'Loading recent expenses…'
-                                    : transactionProvider.lastUpdatedAt == null ||
-                                            transactionProvider.selectedYear != budgetProvider.selectedYear ||
-                                            transactionProvider.selectedMonth != budgetProvider.selectedMonth
-                                        ? 'Open Transactions to load this month'
-                                        : 'No recent expenses logged',
-                                style: AppText.bodySmall.copyWith(color: context.tokens.inkMuted),
-                              ),
-                            ),
-                          )
-                        else
-                          GlassCard(
-                            padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                            child: Column(
-                              children: [
-                                for (int i = 0; i < recentExpenses.length; i++) ...[
-                                  if (i > 0) const Divider(),
-                                  RecentExpenseRow(
-                                    color: recentExpenses[i].category.color,
-                                    icon: AppSvgIcons.getCategorySvg(
-                                      recentExpenses[i].category.iconKey,
-                                      recentExpenses[i].category.name,
-                                      color: recentExpenses[i].category.color,
-                                      size: 18,
-                                    ),
-                                    title: (recentExpenses[i].note != null &&
-                                            recentExpenses[i].note!.trim().isNotEmpty)
-                                        ? recentExpenses[i].note!
-                                        : recentExpenses[i].category.name,
-                                    subtitle: _formatExpenseDate(recentExpenses[i].transactionDate),
-                                    amount: recentExpenses[i].amount,
-                                    badge: recentExpenses[i].isPending
-                                        ? PendingSyncBadge(transaction: recentExpenses[i])
-                                        : null,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-
-                    SizedBox(height: 30),
+                    const SizedBox(height: 28),
                   ],
                 ),
               ),

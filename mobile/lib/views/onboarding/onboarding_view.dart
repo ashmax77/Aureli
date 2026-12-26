@@ -240,7 +240,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                   ),
                   SizedBox(height: 6),
                   Text(
-                    "Set up your automated savings vault and category limits to take charge of your finances.",
+                    "Choose how much to save from each payment and set spending limits.",
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: 'Manrope',
@@ -282,7 +282,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                                         ),
                                         SizedBox(width: 10),
                                         Text(
-                                          "Monthly Savings Target",
+                                          "Savings rate",
                                           style: TextStyle(
                                             fontFamily: 'Manrope',
                                             fontSize: 15,
@@ -314,7 +314,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                                 ),
                                 SizedBox(height: 12),
                                 Text(
-                                  "Automatically reserved from all income and locked in your Savings Vault. Mandatory range is 5% to 20%.",
+                                  "Set aside 5% to 20% of each income payment.",
                                   style: TextStyle(
                                     fontFamily: 'Manrope',
                                     fontSize: 12,
@@ -333,116 +333,48 @@ const Positioned.fill(child: AmbientBackdrop()),
                                       setState(() => _savingsRate = val),
                                 ),
                                 Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text("Min: 5%",
-                                        style: TextStyle(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.4),
-                                            fontSize: 11)),
-                                    Row(
-                                      children: [
-                                        AppSvgIcons.sparkles(
-                                            size: 13,
-                                            color: context.tokens.emerald),
-                                        SizedBox(width: 4),
-                                        Text("Recommended: 20%",
-                                            style: TextStyle(
-                                                color: context.tokens.emerald,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold)),
-                                      ],
-                                    ),
-                                    Text("Max: 20%",
-                                        style: TextStyle(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.4),
-                                            fontSize: 11)),
+                                    for (final label in ['5%', '20%'])
+                                      Text(label, style: TextStyle(
+                                        color: context.tokens.inkSecondary,
+                                        fontSize: 12,
+                                      )),
                                   ],
                                 ),
-                                SizedBox(height: 12),
-                                // Simulation Preview
-                                Container(
-                                  padding: EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: context.tokens.inputFill,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: context.divider),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        "Simulation on LKR 100,000 income:",
-                                        style: TextStyle(
-                                          fontFamily: 'Manrope',
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white
-                                              .withValues(alpha: 0.5),
-                                        ),
-                                      ),
-                                      SizedBox(height: 6),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              AppSvgIcons.lock(
-                                                  size: 13,
-                                                  color:
-                                                      context.tokens.amber),
-                                              SizedBox(width: 4),
-                                              Text("Locked in Savings Vault:",
-                                                  style: TextStyle(
-                                                      fontSize: 12,
-                                                      color: Colors.white
-                                                          .withValues(
-                                                              alpha: 0.85))),
-                                            ],
-                                          ),
-                                          Text(
-                                              "LKR ${formatAmount(simulatedSavings)}",
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: context.tokens.amber,
-                                                  fontSize: 12)),
-                                        ],
-                                      ),
-                                      SizedBox(height: 4),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              AppSvgIcons.cash(
-                                                  size: 13,
-                                                  color:
-                                                      context.tokens.emerald),
-                                              SizedBox(width: 4),
-                                              Text("Spendable Allowance:",
-                                                  style: TextStyle(
-                                                      fontSize: 12,
-                                                      color: Colors.white
-                                                          .withValues(
-                                                              alpha: 0.85))),
-                                            ],
-                                          ),
-                                          Text(
-                                              "LKR ${formatAmount(simulatedSpendable)}",
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: context.tokens.emerald,
-                                                  fontSize: 12)),
-                                        ],
-                                      ),
-                                    ],
+                                const SizedBox(height: 16),
+                                Text(
+                                  'For every LKR 100,000 you earn',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: context.tokens.inkSecondary,
                                   ),
                                 ),
+                                const SizedBox(height: 8),
+                                for (final row in [
+                                  ('Saved', simulatedSavings),
+                                  ('Available to spend', simulatedSpendable),
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 3),
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      spacing: 8,
+                                      children: [
+                                        Text(row.$1, style: TextStyle(
+                                          fontSize: 13, color: context.textPrimary,
+                                        )),
+                                        Text(
+                                          'LKR ${formatAmount(row.$2)}',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: context.textPrimary,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -455,7 +387,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Text(
-                                  "Divide Allowance into Category Limits (LKR)",
+                                  "Category limits (LKR)",
                                   style: TextStyle(
                                     fontFamily: 'Manrope',
                                     fontSize: 14,
@@ -480,8 +412,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                                             style: TextStyle(
                                               fontFamily: 'Manrope',
                                               fontSize: 12,
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.6),
+                                              color: context.tokens.inkSecondary,
                                             ),
                                           ),
                                         ],
@@ -499,8 +430,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                                           style: TextStyle(
                                             fontFamily: 'Manrope',
                                             fontSize: 12,
-                                            color: Colors.white
-                                                .withValues(alpha: 0.6),
+                                            color: context.tokens.inkSecondary,
                                           ),
                                         ),
                                         TextButton(
@@ -530,13 +460,11 @@ const Positioned.fill(child: AmbientBackdrop()),
                                         padding: EdgeInsets.symmetric(
                                             horizontal: 12.0, vertical: 4.0),
                                         decoration: BoxDecoration(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.04),
+                                          color: context.tokens.inputFill,
                                           borderRadius:
                                               BorderRadius.circular(12),
                                           border: Border.all(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.06),
+                                            color: context.tokens.hairline,
                                             width: 1,
                                           ),
                                         ),
@@ -640,6 +568,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                               color: context.tokens.emerald),
                         )
                       : ElevatedButton(
+                          key: const Key('finish-setup'),
                           onPressed: _complete,
                           style: ElevatedButton.styleFrom(
                             padding: EdgeInsets.symmetric(vertical: 16),
@@ -649,7 +578,7 @@ const Positioned.fill(child: AmbientBackdrop()),
                             elevation: 0,
                           ),
                           child: Text(
-                            "Complete Onboarding Setup",
+                            "Finish setup",
                             style: TextStyle(
                               fontFamily: 'Manrope',
                               fontSize: 15,

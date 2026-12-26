@@ -27,7 +27,7 @@ class SectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: AppText.title1.copyWith(color: t.ink),
+            style: AppText.title2.copyWith(fontSize: 17, color: t.ink),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -125,38 +125,18 @@ class TopCategoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return GlassCard(
-      padding: const EdgeInsets.symmetric(
-          vertical: AppSpace.lg, horizontal: AppSpace.sm),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: t.soft(color, brightness: Theme.of(context).brightness),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            alignment: Alignment.center,
-            child: icon,
-          ),
-          const SizedBox(height: AppSpace.md),
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: AppText.label.copyWith(color: t.ink),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          FittedBox(
+          icon,
+          const SizedBox(width: 12),
+          Expanded(child: Text(name, style: AppText.body.copyWith(color: t.ink))),
+          const SizedBox(width: 8),
+          Flexible(child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Money(
-              spent,
-              style: AppText.figure.copyWith(fontSize: 13),
-              color: t.inkSecondary,
-            ),
-          ),
+            child: Money(spent, style: AppText.figure.copyWith(fontSize: 14)),
+          )),
         ],
       ),
     );
@@ -195,8 +175,8 @@ class RecentExpenseRow extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: t.soft(color, brightness: Theme.of(context).brightness),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+              color: t.inputFill,
+              shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
             child: icon,
@@ -208,9 +188,9 @@ class RecentExpenseRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.title2.copyWith(fontSize: 14, color: t.ink),
+                  style: AppText.title2.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: t.ink),
                 ),
                 const SizedBox(height: 2),
                 Text(subtitle,
@@ -220,7 +200,13 @@ class RecentExpenseRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpace.sm),
-          Money(amount, textAlign: TextAlign.right),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .35),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Money(-amount, textAlign: TextAlign.right),
+            ),
+          ),
         ],
       ),
     );

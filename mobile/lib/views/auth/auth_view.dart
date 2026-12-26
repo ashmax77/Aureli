@@ -2,7 +2,6 @@ import 'package:aureli/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../widgets/glass_card.dart';
 
 class AuthView extends StatefulWidget {
   const AuthView({super.key});
@@ -322,72 +321,39 @@ class _AuthViewState extends State<AuthView> {
           Theme.of(context).scaffoldBackgroundColor, // Dynamic base background
       body: Stack(
         children: [
-const Positioned.fill(child: AmbientBackdrop()),
-
-          // 2. Main content scroll view
-          Center(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: 24.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.asset('assets/icon/app_icon.jpg', width: 44, height: 44),
                         ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.asset(
-                        'assets/icon/app_icon.jpg',
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    "Aureli",
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: context.textPrimary,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    "Spend with clarity.",
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: context.tokens.inkMuted,
-                    ),
-                  ),
-                  SizedBox(height: 32),
-
-                  // Glass Card wrapper
-                  GlassCard(
-                    padding: EdgeInsets.all(24.0),
+                        const SizedBox(width: 12),
+                        Text('Aureli', style: TextStyle(
+                          fontSize: 24, fontWeight: FontWeight.w700,
+                          letterSpacing: -.8, color: context.textPrimary,
+                        )),
+                      ]),
+                      const SizedBox(height: 44),
+                      Padding(
+                        padding: EdgeInsets.zero,
                     child: Form(
                       key: _formKey,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            _isLogin ? "Sign In" : "Create your account",
+                            _isLogin ? "Welcome back" : "Create your account",
                             style: TextStyle(
                               fontFamily: 'Manrope',
-                              fontSize: 22,
+                              fontSize: 28,
                               fontWeight: FontWeight.w700,
                               color: context.textPrimary,
                             ),
@@ -659,6 +625,8 @@ const Positioned.fill(child: AmbientBackdrop()),
                 ],
               ),
             ),
+          ),
+          ),
           ),
         ],
       ),

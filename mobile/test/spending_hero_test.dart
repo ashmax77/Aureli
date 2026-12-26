@@ -1,6 +1,5 @@
 import 'package:aureli/theme/app_theme.dart';
 import 'package:aureli/theme/app_tokens.dart';
-import 'package:aureli/widgets/glass_card.dart';
 import 'package:aureli/widgets/spending_hero.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,25 +89,23 @@ void main() {
       expect(find.textContaining(' over', findRichText: true), findsOneWidget);
     });
 
-    testWidgets('the glass tint follows the state', (tester) async {
-      Color? tintAfter(double spent) {
-        final card = tester.widget<GlassCard>(find.byType(GlassCard));
-        expect(card.variant, GlassVariant.hero);
-        return card.tint;
+    testWidgets('the status label follows spending and theme', (tester) async {
+      for (final (theme, tokens) in [
+        (AppTheme.light, AureliTokens.light),
+        (AppTheme.dark, AureliTokens.dark),
+      ]) {
+        for (final (spent, label, colour, limit) in [
+          (10000.0, 'On track', tokens.emerald, 100000.0),
+          (95000.0, 'Nearing limit', tokens.amber, 100000.0),
+          (100000.0, 'At limit', tokens.amber, 100000.0),
+          (150000.0, 'Over budget', tokens.coral, 100000.0),
+          (0.0, 'No limit set', tokens.inkSecondary, null),
+        ]) {
+          await tester.pumpWidget(_host(_hero(spent: spent, budget: limit), theme: theme));
+          await tester.pumpAndSettle();
+          expect(tester.widget<Text>(find.text(label)).style?.color, colour);
+        }
       }
-
-      final t = AureliTokens.light;
-      await tester.pumpWidget(_host(_hero(spent: 10000)));
-      expect(tintAfter(10000), t.emerald);
-
-      await tester.pumpWidget(_host(_hero(spent: 95000)));
-      expect(tintAfter(95000), t.amber);
-
-      await tester.pumpWidget(_host(_hero(spent: 150000)));
-      expect(tintAfter(150000), t.coral);
-
-      await tester.pumpWidget(_host(_hero(budget: null)));
-      expect(tintAfter(0), isNull);
     });
 
     testWidgets('no budget: invites the user to set one, and tapping opens budgets',

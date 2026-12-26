@@ -1,3 +1,5 @@
+import '../../widgets/month_heading.dart';
+import '../../widgets/meter_bar.dart';
 import '../../theme/app_text.dart';
 import 'package:aureli/theme/app_colors.dart';
 import '../../widgets/money_text.dart';
@@ -612,6 +614,15 @@ class _BudgetsViewState extends State<BudgetsView> {
     );
   }
 
+  Widget _budgetLine(String label, double amount) => Row(
+    children: [
+      Expanded(child: Text(label, style: AppText.bodySmall.copyWith(color: context.textSecondary))),
+      const SizedBox(width: 10),
+      Flexible(child: FittedBox(fit: BoxFit.scaleDown,
+          child: Money(amount, style: AppText.figure.copyWith(fontSize: 14)))),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final transactionProvider = Provider.of<TransactionProvider>(context);
@@ -626,13 +637,13 @@ class _BudgetsViewState extends State<BudgetsView> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text("Budgets",
-            style: TextStyle(
-                fontFamily: 'Manrope',
-                fontWeight: FontWeight.bold,
-                color: context.textPrimary)),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+        title: const Text('Budgets'),
+        actions: [
+          AddAction(
+            tooltip: 'Add category',
+            onPressed: () => showCategoryFormDialog(context),
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -648,40 +659,14 @@ class _BudgetsViewState extends State<BudgetsView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Month Selector
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.chevron_left_rounded,
-                      color: _canGoToPreviousMonth()
-                          ? (context.iconSecondary)
-                          : (context.divider),
-                    ),
-                    onPressed:
-                        _canGoToPreviousMonth() ? () => _changeMonth(-1) : null,
-                  ),
-                  Text(
-                    DateFormat('MMMM yyyy').format(DateTime(
-                        budgetProvider.selectedYear,
-                        budgetProvider.selectedMonth)),
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: context.textPrimary,
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.chevron_right_rounded,
-                        color: (context.textSecondary)),
-                    onPressed: () => _changeMonth(1),
-                  ),
-                ],
+              MonthHeading(
+                label: DateFormat('MMMM yyyy').format(DateTime(
+                  budgetProvider.selectedYear, budgetProvider.selectedMonth,
+                )),
+                previous: _canGoToPreviousMonth() ? () => _changeMonth(-1) : null,
+                next: () => _changeMonth(1),
               ),
-              SizedBox(height: 16),
-
+              const SizedBox(height: 8),
               if (budgetProvider.isLoading)
                 const LinearProgressIndicator(minHeight: 2),
               if (summary == null)
@@ -695,109 +680,32 @@ class _BudgetsViewState extends State<BudgetsView> {
                   ),
                 )
               else
-              // Spendable Allowance & Locked Savings Breakdown Card
-              GlassCard(
-                padding: EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.account_balance_wallet_rounded,
-                                color: context.tokens.emerald, size: 18),
-                            SizedBox(width: 8),
-                            Text(
-                              "Spendable Allowance",
-                              style: TextStyle(
-                                fontFamily: 'Manrope',
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: context.tokens.ink,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Money(
-                          summary?.spendableAllowance ?? 0.0,
-                          style: AppText.figure.copyWith(fontSize: 16),
-                          color: context.tokens.emerald,
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 10),
-                    Divider(
-                        color: (context.tokens.hairline),
-                        height: 1),
-                    SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.savings_rounded,
-                                color: context.tokens.amber, size: 14),
-                            SizedBox(width: 6),
-                            Text(
-                              "Locked Savings (${(summary?.savingsRatePercentage ?? 20.0).toInt()}%)",
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  color: context.tokens.inkMuted,
-                                  fontFamily: 'Manrope'),
-                            ),
-                          ],
-                        ),
-                        Money(
-                          summary?.monthlyReservedSavings ?? 0.0,
-                          style: AppText.figure.copyWith(fontSize: 12),
-                          color: context.tokens.amber,
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.pie_chart_outline_rounded,
-                                color: context.tokens.cobalt, size: 14),
-                            SizedBox(width: 6),
-                            Text(
-                              "Unallocated to Limits",
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  color: context.tokens.inkMuted,
-                                  fontFamily: 'Manrope'),
-                            ),
-                          ],
-                        ),
-                        Money(
-                          summary?.unallocatedAllowance ?? 0.0,
-                          style: AppText.figure.copyWith(fontSize: 12),
-                          color: (summary?.unallocatedAllowance ?? 0.0) > 0
-                              ? context.tokens.cobalt
-                              : context.tokens.inkMuted,
-                        ),
-                      ],
-                    ),
-                  ],
+                GlassCard(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Monthly allowance', style: AppText.body.copyWith(color: context.textSecondary)),
+                      const SizedBox(height: 6),
+                      FittedBox(fit: BoxFit.scaleDown, child: Money(summary.spendableAllowance,
+                          style: AppText.hero.copyWith(fontSize: 30))),
+                      const SizedBox(height: 4),
+                      Text('After LKR ${formatAmount(summary.monthlyReservedSavings)} in savings',
+                          style: AppText.bodySmall.copyWith(color: context.textSecondary)),
+                      const SizedBox(height: 16),
+                      const Divider(),
+                      const SizedBox(height: 14),
+                      _budgetLine('Scheduled payments', summary.scheduledPaymentsTotal),
+                      const SizedBox(height: 10),
+                      _budgetLine('Category budgets', summary.totalAllocatedCategoryBudgets),
+                      const SizedBox(height: 10),
+                      _budgetLine('Unallocated', summary.unallocatedAllowance),
+                    ],
+                  ),
                 ),
-              ),
-              SizedBox(height: 16),
-
-              // 2. Active Section
-              Text(
-                "Active",
-                style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: (context.textSecondary)),
-              ),
-              SizedBox(height: 12),
+              const SizedBox(height: 24),
+              Text('Categories', style: AppText.title2.copyWith(fontSize: 17, color: context.textPrimary)),
+              const SizedBox(height: 4),
               activeCategories.isEmpty
                   ? GlassCard(
                       padding: EdgeInsets.all(20),
@@ -833,139 +741,86 @@ class _BudgetsViewState extends State<BudgetsView> {
                             ? (spent / limit).clamp(0.0, 1.0)
                             : 0.0;
 
-                        return Container(
-                          margin: EdgeInsets.only(bottom: 14),
-                          child: GlassCard(
-                            padding: EdgeInsets.all(16),
-                            child: InkWell(
-                              onTap: () => showCategoryFormDialog(context,
-                                  category: cat),
-                              borderRadius: BorderRadius.circular(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      CircleAvatar(
-                                        radius: 20,
-                                        backgroundColor:
-                                            cat.color.withValues(alpha: 0.2),
-                                        child: AppSvgIcons.getCategorySvg(
-                                          cat.iconKey,
-                                          cat.name,
-                                          color: cat.color,
-                                          size: 20,
-                                        ),
-                                      ),
-                                      SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              cat.name,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color: context.textPrimary,
-                                                fontSize: 16,
-                                                fontFamily: 'Manrope',
-                                              ),
-                                            ),
-                                            SizedBox(height: 3),
-                                            Text(
-                                              limit != null
-                                                  ? "LKR ${formatAmount(spent)} spent of ${formatAmount(limit)} · $count Trans."
-                                                  : "LKR ${formatAmount(spent)} spent · $count Trans.",
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: context.textPrimary
-                                                    .withValues(alpha: 0.55),
-                                                fontFamily: 'Manrope',
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      if (limit != null) ...[
-                                        Container(
-                                          padding: EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color:
-                                                color.withValues(alpha: 0.15),
-                                            borderRadius:
-                                                BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            _getStatusText(status),
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.bold,
-                                              color: color,
-                                              fontFamily: 'Manrope',
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(width: 4),
+                        return InkWell(
+                          onTap: () => showCategoryFormDialog(context, category: cat),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              border: Border(bottom: BorderSide(color: context.divider)),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: AppSvgIcons.getCategorySvg(
+                                    cat.iconKey, cat.name, color: cat.color, size: 20),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      children: [
+                                        Text(cat.name, style: AppText.title2.copyWith(
+                                          fontSize: 15, color: context.textPrimary)),
+                                        if (limit != null)
+                                          Text(spent == limit ? 'At limit' : _getStatusText(status),
+                                            style: AppText.label.copyWith(color: color)),
                                       ],
-                                      IconButton(
-                                        icon: Icon(Icons.delete_outline_rounded,
-                                            color: context.tokens.coral, size: 20),
-                                        onPressed: () => _confirmDeleteCategory(
-                                            context, cat),
-                                        tooltip: "Delete Category",
-                                        visualDensity: VisualDensity.compact,
+                                    ),
+                                    if (summary != null) ...[
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        limit != null
+                                            ? 'LKR ${formatAmount(spent)} of ${formatAmount(limit)}'
+                                            : count == 0 ? 'No activity' :
+                                                'LKR ${formatAmount(spent)} · $count ${count == 1 ? 'entry' : 'entries'}',
+                                        style: AppText.tabular(AppText.bodySmall).copyWith(color: context.textSecondary),
                                       ),
                                     ],
-                                  ),
-                                  if (limit != null) ...[
-                                    SizedBox(height: 12),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: LinearProgressIndicator(
-                                        value: progress,
-                                        minHeight: 6,
-                                        backgroundColor: (context.tokens.hairline),
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                                color),
+                                    if (limit != null) ...[
+                                      const SizedBox(height: 9),
+                                      MeterBar(ratio: progress.toDouble(), height: 4, color: color),
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        alignment: WrapAlignment.spaceBetween,
+                                        spacing: 6,
+                                        children: [
+                                          Text(
+                                            isOver ? 'LKR ${formatAmount(spent - limit)} over'
+                                                : 'LKR ${formatAmount(limit - spent)} left',
+                                            style: AppText.caption.copyWith(color: isOver ? context.tokens.coral : context.textMuted),
+                                          ),
+                                          if (limit > 0)
+                                            Text('${(spent / limit * 100).round()}%',
+                                                style: AppText.label.copyWith(color: color)),
+                                        ],
                                       ),
-                                    ),
-                                    SizedBox(height: 6),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          isOver
-                                              ? "Over budget by LKR ${formatAmount(spent - limit)}"
-                                              : "LKR ${formatAmount(limit - spent)} remaining",
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: isOver
-                                                ? context.tokens.coral
-                                                : context.tokens.inkMuted,
-                                            fontFamily: 'Manrope',
-                                          ),
-                                        ),
-                                        Text(
-                                          limit > 0
-                                              ? "${((spent / limit) * 100).toInt()}%"
-                                              : "0%",
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: color,
-                                            fontFamily: 'Manrope',
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                    ],
                                   ],
-                                ],
-                              ),
+                                )),
+                                PopupMenuButton<String>(
+                                  tooltip: 'Manage ${cat.name}',
+                                  icon: Icon(Icons.more_horiz, color: context.iconSecondary, size: 21),
+                                  onSelected: (value) {
+                                    if (value == 'edit') {
+                                      showCategoryFormDialog(context, category: cat);
+                                    } else {
+                                      _confirmDeleteCategory(context, cat);
+                                    }
+                                  },
+                                  itemBuilder: (_) => [
+                                    const PopupMenuItem(value: 'edit', child: Text('Edit category')),
+                                    PopupMenuItem(value: 'delete', child: Text('Delete category',
+                                        style: TextStyle(color: context.tokens.coral))),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -1061,18 +916,10 @@ class _BudgetsViewState extends State<BudgetsView> {
                   },
                 ),
               ],
-              SizedBox(height: 100),
+              SizedBox(height: 28),
             ],
           ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => showCategoryFormDialog(context),
-        backgroundColor: context.tokens.brand,
-        foregroundColor: context.textPrimary,
-        elevation: 6,
-        shape: const CircleBorder(),
-        child: Icon(Icons.add_rounded, size: 28),
       ),
     );
   }

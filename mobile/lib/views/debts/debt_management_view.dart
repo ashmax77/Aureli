@@ -1,3 +1,4 @@
+import '../../widgets/month_heading.dart';
 import '../../widgets/segment_toggle.dart';
 import '../../theme/app_tokens.dart';
 import '../../widgets/status_pill.dart';
@@ -138,19 +139,7 @@ class _DebtManagementViewState extends State<DebtManagementView>
               color: context.textPrimary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Loans & debts',
-              style: AppText.title1.copyWith(fontSize: 18, color: context.textPrimary),
-            ),
-            Text(
-              'Kept separate from your monthly cash flow',
-              style: AppText.caption.copyWith(color: context.tokens.inkMuted),
-            ),
-          ],
-        ),
+        title: const Text('Loans & debts', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
             icon: Icon(Icons.refresh_rounded, color: context.iconSecondary),
@@ -158,6 +147,10 @@ class _DebtManagementViewState extends State<DebtManagementView>
               debtProv.fetchSummary();
               debtProv.fetchDebts();
             },
+          ),
+          AddAction(
+            tooltip: 'Record loan or debt',
+            onPressed: () => _showAddDebtSheet(context),
           ),
         ],
       ),
@@ -231,12 +224,6 @@ class _DebtManagementViewState extends State<DebtManagementView>
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        shape: const StadiumBorder(),
-        onPressed: () => _showAddDebtSheet(context),
-        icon: const Icon(Icons.add_rounded, size: 22),
-        label: const Text('Record loan or debt'),
-      ),
     );
   }
 
@@ -246,6 +233,8 @@ class _DebtManagementViewState extends State<DebtManagementView>
     final bool isPositive = netPos >= 0;
     final Color positionColor = isPositive ? t.emerald : t.coral;
     final int overdue = summary?.overdueCount ?? 0;
+    final lent = summary?.activeLentCount ?? 0;
+    final borrowed = summary?.activeBorrowedCount ?? 0;
 
     return GlassCard(
       padding: const EdgeInsets.all(AppSpace.lg),
@@ -292,7 +281,7 @@ class _DebtManagementViewState extends State<DebtManagementView>
                     amount: summary?.totalLent ?? 0.0,
                     color: t.emerald,
                     footnote:
-                        '${summary?.activeLentCount ?? 0} active loan(s)',
+                        lent == 1 ? '1 active loan' : '$lent active loans',
                   ),
                 ),
                 VerticalDivider(color: t.hairline, width: AppSpace.xxl),
@@ -302,7 +291,7 @@ class _DebtManagementViewState extends State<DebtManagementView>
                     amount: summary?.totalBorrowed ?? 0.0,
                     color: t.coral,
                     footnote:
-                        '${summary?.activeBorrowedCount ?? 0} active debt(s)',
+                        borrowed == 1 ? '1 active debt' : '$borrowed active debts',
                   ),
                 ),
               ],
@@ -311,7 +300,7 @@ class _DebtManagementViewState extends State<DebtManagementView>
           if (overdue > 0) ...[
             const SizedBox(height: AppSpace.md),
             InlineNotice(
-              message: '$overdue payment(s) overdue',
+              message: overdue == 1 ? '1 payment overdue' : '$overdue payments overdue',
               color: t.amber,
               icon: Icons.warning_amber_rounded,
             ),
@@ -369,7 +358,7 @@ class _DebtManagementViewState extends State<DebtManagementView>
     }
 
     return ListView.builder(
-      padding: EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 100),
+      padding: EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 24),
       itemCount: list.length,
       itemBuilder: (context, index) {
         final debt = list[index];

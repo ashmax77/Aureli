@@ -10,10 +10,10 @@ abstract final class AppText {
   /// The one number a screen is about (e.g. what is left to spend).
   static const TextStyle hero = TextStyle(
     fontFamily: family,
-    fontSize: 34,
+    fontSize: 39,
     height: 1.1,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.6,
+    letterSpacing: -1.35,
     fontFeatures: _tabular,
   );
 
@@ -23,7 +23,7 @@ abstract final class AppText {
     fontSize: 20,
     height: 1.25,
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.2,
+    letterSpacing: -0.45,
   );
 
   /// Card titles and row headings.
@@ -59,7 +59,7 @@ abstract final class AppText {
 
   static const TextStyle caption = TextStyle(
     fontFamily: family,
-    fontSize: 11,
+    fontSize: 12,
     height: 1.3,
     fontWeight: FontWeight.w500,
   );

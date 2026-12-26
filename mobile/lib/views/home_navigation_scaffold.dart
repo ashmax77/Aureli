@@ -82,6 +82,7 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
     super.initState();
     _screens = [
       DashboardView(
+        onQuickAdd: () => _showQuickActionSheet(context),
         onViewTransactions: () => _selectTab(1),
         onViewBudgets: () => _selectTab(2),
         onViewAnalytics: () => _selectTab(3),
@@ -170,6 +171,7 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (sheetContext) {
         final mediaQuery = MediaQuery.of(sheetContext);
         final systemBottomPadding = mediaQuery.viewPadding.bottom > 0
@@ -189,90 +191,88 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
             top: 24,
             bottom: effectiveBottomPadding,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.divider,
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: context.divider,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: 16),
-              Text('Quick actions',
-                  style: AppText.title1.copyWith(color: titleTextColor)),
-              SizedBox(height: 16),
-              QuickActionTile(
-                icon: Icons.add_rounded,
-                color: context.tokens.emerald,
-                title: 'Log expense or income',
-                subtitle: 'Record a new transaction right away',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => const AddTransactionSheet(),
-                  );
-                },
-              ),
-              SizedBox(height: 8),
-              QuickActionTile(
-                icon: Icons.event_rounded,
-                color: context.tokens.cobalt,
-                title: 'Schedule a payment',
-                subtitle: 'Set a recurring bill or future reminder',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => const AddScheduledTransactionSheet(),
-                  ).then((_) {
-                    schedProv.fetchScheduledTransactions();
-                    budgetProv.fetchSummary();
-                  });
-                },
-              ),
-              SizedBox(height: 8),
-              QuickActionTile(
-                icon: Icons.category_rounded,
-                color: context.tokens.amber,
-                title: 'Create a category',
-                subtitle: 'Add a custom expense or income category',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  BudgetsView.showCategoryFormDialog(context);
-                },
-              ),
-              SizedBox(height: 8),
-              QuickActionTile(
-                icon: Icons.account_balance_rounded,
-                color: context.tokens.emerald,
-                title: 'Loans & debts',
-                subtitle: 'Track borrowed loans & money lent out',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const DebtManagementView(),
-                    ),
-                  ).then((_) {
-                    debtProv.fetchSummary();
-                    budgetProv.fetchSummary();
-                  });
-                },
-              ),
-              SizedBox(height: 12),
-            ],
+                SizedBox(height: 16),
+                Text('Quick actions',
+                    style: AppText.title1.copyWith(color: titleTextColor)),
+                SizedBox(height: 16),
+                QuickActionTile(
+                  icon: Icons.add_rounded,
+                  title: 'Log expense or income',
+                  subtitle: 'Cash or bank transfer',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (context) => const AddTransactionSheet(),
+                    );
+                  },
+                ),
+                SizedBox(height: 8),
+                QuickActionTile(
+                  icon: Icons.event_rounded,
+                  title: 'Schedule a payment',
+                  subtitle: 'One-time and recurring bills',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (context) => const AddScheduledTransactionSheet(),
+                    ).then((_) {
+                      schedProv.fetchScheduledTransactions();
+                      budgetProv.fetchSummary();
+                    });
+                  },
+                ),
+                SizedBox(height: 8),
+                QuickActionTile(
+                  icon: Icons.category_rounded,
+                  title: 'Create a category',
+                  subtitle: 'Set a name and spending limit',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    BudgetsView.showCategoryFormDialog(context);
+                  },
+                ),
+                SizedBox(height: 8),
+                QuickActionTile(
+                  icon: Icons.account_balance_rounded,
+                  title: 'Loans & debts',
+                  subtitle: 'Record a loan or repayment',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const DebtManagementView(),
+                      ),
+                    ).then((_) {
+                      debtProv.fetchSummary();
+                      budgetProv.fetchSummary();
+                    });
+                  },
+                ),
+                SizedBox(height: 12),
+              ],
+            ),
           ),
         );
       },
@@ -285,7 +285,7 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Stack(
         children: [
-          // Canvas colour with two soft tonal fields for glass to sit over.
+          // A consistent canvas under the tabs and system insets.
           const Positioned.fill(child: AmbientBackdrop()),
 
           Positioned.fill(
@@ -320,13 +320,6 @@ class _HomeNavigationScaffoldState extends State<HomeNavigationScaffold> {
           ),
         ],
       ),
-      floatingActionButton: _currentIndex == 0
-          ? FloatingActionButton(
-              onPressed: () => _showQuickActionSheet(context),
-              tooltip: 'Add transaction',
-              child: const Icon(Icons.add_rounded, size: 28),
-            )
-          : null,
       bottomNavigationBar: AnimatedNavBar(
         currentIndex: _currentIndex,
         destinations: _navDestinations,

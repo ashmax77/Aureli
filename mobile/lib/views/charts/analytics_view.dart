@@ -1,3 +1,4 @@
+import '../../widgets/month_heading.dart';
 import '../../theme/app_tokens.dart';
 import '../../widgets/meter_bar.dart';
 import '../../widgets/segment_toggle.dart';
@@ -108,14 +109,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
   }
 
   List<_AdvisoryTipItem> _generateAdvisoryTips(
-      double currentSpent, double prevSpent, List<dynamic> categoryBudgets) {
+      double currentSpent, List<dynamic> categoryBudgets) {
     final List<_AdvisoryTipItem> tips = [];
 
     if (currentSpent == 0) {
       tips.add(_AdvisoryTipItem(
         icon: AppSvgIcons.lightbulb(size: 16, color: context.tokens.amber),
         text:
-            "You haven't tracked any expenses this month. Start logging your daily spends to unlock personalized insights.",
+            "No expenses recorded this month.",
       ));
       return tips;
     }
@@ -129,7 +130,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         icon:
             AppSvgIcons.alertTriangle(size: 16, color: context.tokens.amber),
         text:
-            "You have exceeded your budget limits in $exceededCount category(s). Consider postponing non-essential purchases.",
+            "$exceededCount ${exceededCount == 1 ? 'category is' : 'categories are'} over budget.",
       ));
     }
 
@@ -145,28 +146,8 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         icon:
             AppSvgIcons.alertTriangle(size: 16, color: context.tokens.amber),
         text:
-            "You are nearing the budget limit in $nearExceededCount category(s). Keep a close eye on your spending there.",
+            "$nearExceededCount ${nearExceededCount == 1 ? 'category has' : 'categories have'} used over 80% of the budget.",
       ));
-    }
-
-    // Check monthly trend
-    if (prevSpent > 0) {
-      final diff = currentSpent - prevSpent;
-      if (diff > 0) {
-        tips.add(_AdvisoryTipItem(
-          icon:
-              AppSvgIcons.trendingUp(size: 16, color: context.tokens.coral),
-          text:
-              "Your monthly spend is LKR ${formatAmount(diff)} higher than last month. Try tracking daily micro-expenses.",
-        ));
-      } else if (diff < 0) {
-        tips.add(_AdvisoryTipItem(
-          icon:
-              AppSvgIcons.celebration(size: 16, color: context.tokens.emerald),
-          text:
-              "Great job! You spent LKR ${formatAmount(diff.abs())} less than last month. Consider moving the surplus to savings.",
-        ));
-      }
     }
 
     // Top Category Insight
@@ -185,16 +166,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
       tips.add(_AdvisoryTipItem(
         icon: AppSvgIcons.lightbulb(size: 16, color: context.tokens.amber),
         text:
-            "Insight: '${topCategory.categoryName}' makes up $percentage% of your total expenses. Trimming expenses here yields the biggest savings.",
-      ));
-    }
-
-    // Fallback if we only have 1 or 2 tips (to ensure UI looks full)
-    if (tips.length < 2) {
-      tips.add(_AdvisoryTipItem(
-        icon: AppSvgIcons.lightbulb(size: 16, color: context.tokens.amber),
-        text:
-            "Rule of thumb: Aim for the 50/30/20 rule (50% Needs, 30% Wants, 20% Savings) to maintain a healthy budget level.",
+            "${topCategory.categoryName} accounts for $percentage% of total spending.",
       ));
     }
 
@@ -313,24 +285,14 @@ class _AnalyticsViewState extends State<AnalyticsView> {
     final double prevExpenses = summary?.previousMonthExpenses ?? 0.0;
 
     final expenseBudgets = summary?.categoryBudgets
-            .where((b) =>
-                b.totalSpent > 0 ||
-                (b.amountLimit != null && b.amountLimit! > 0))
+            .where((b) => b.totalSpent > 0)
             .toList() ??
         [];
 
     // Sort descending by total spent (which equals sorting by percentage contribution)
     expenseBudgets.sort((a, b) => b.totalSpent.compareTo(a.totalSpent));
 
-    // Calculate top category
-    dynamic topCategory;
-    double maxSpent = -1;
-    for (var b in expenseBudgets) {
-      if (b.totalSpent > maxSpent) {
-        maxSpent = b.totalSpent;
-        topCategory = b;
-      }
-    }
+    final difference = totalExpenses - prevExpenses;
 
     final categories =
         Provider.of<TransactionProvider>(context, listen: false).categories;
@@ -345,24 +307,12 @@ class _AnalyticsViewState extends State<AnalyticsView> {
       final categoryModel = matches.isNotEmpty ? matches.first : null;
       final color =
           categoryModel?.color ?? _chartColors[i % _chartColors.length];
-      final percentage =
-          totalExpenses > 0 ? (b.totalSpent / totalExpenses) * 100 : 0.0;
-
-      final isTouched = i == touchedIndex;
-      final fontSize = isTouched ? 16.0 : 11.0;
-      final radius = isTouched ? 40.0 : 32.0;
-      const titleColor = Colors.white;
-
       sections.add(
         PieChartSectionData(
           color: color,
-          value: b.totalSpent > 0 ? b.totalSpent : 0.1,
-          title: percentage >= 5 ? "${percentage.toStringAsFixed(0)}%" : "",
-          radius: radius,
-          titleStyle: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.bold,
-              color: titleColor),
+          value: b.totalSpent,
+          showTitle: false, // Exact amounts and shares are in the legend.
+          radius: i == touchedIndex ? 40.0 : 32.0,
         ),
       );
     }
@@ -372,6 +322,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         summary?.categoryBudgets.where((b) => b.amountLimit != null).toList() ??
             [];
 
+    final highlights = _generateAdvisoryTips(totalExpenses, expenseBudgets);
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -388,52 +339,28 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 1. Month selector and the month's total
-                    GlassCard(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 8, horizontal: 8),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            icon: Icon(
-                              Icons.chevron_left_rounded,
-                              color: _canGoToPreviousMonth()
-                                  ? context.tokens.inkSecondary
-                                  : context.tokens.inkFaint,
-                            ),
-                            onPressed: _canGoToPreviousMonth()
-                                ? () => _changeMonth(-1)
-                                : null,
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Text(monthName,
-                                    style: AppText.title2
-                                        .copyWith(color: context.tokens.ink)),
-                                const SizedBox(height: 2),
-                                if (summary != null) ...[
-                                Money(
-                                  totalExpenses,
-                                  style: AppText.title1,
-                                ),
-                                Text('spent this month',
-                                    style: AppText.caption.copyWith(
-                                        color: context.tokens.inkMuted)),
-                                ],
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.chevron_right_rounded,
-                                color: context.tokens.inkSecondary),
-                            onPressed: () => _changeMonth(1),
-                          ),
-                        ],
-                      ),
+                    MonthHeading(
+                      label: monthName,
+                      previous: _canGoToPreviousMonth() ? () => _changeMonth(-1) : null,
+                      next: () => _changeMonth(1),
                     ),
-                    const SizedBox(height: 12),
-
+                    const SizedBox(height: 8),
+                    if (summary != null) ...[
+                      Text('Total spent', style: AppText.body.copyWith(color: context.textSecondary)),
+                      const SizedBox(height: 4),
+                      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                        child: Money(totalExpenses, style: AppText.hero.copyWith(fontSize: 32))),
+                      if (prevExpenses > 0) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          difference == 0
+                              ? 'Same as last month'
+                              : 'LKR ${formatAmount(difference.abs())} ${difference > 0 ? "more" : "less"} than last month',
+                          style: AppText.bodySmall.copyWith(color: context.textSecondary),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                    ],
                     if (summary == null)
                       Text(
                         budgetProvider.errorMessage ?? 'Loading this month’s summary…',
@@ -451,162 +378,6 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                     const SizedBox(height: 16),
 
                     if (!_isWeeklyView) ...[
-                      // 2. Top Category Card
-
-                      if (topCategory != null)
-                        Builder(
-                          builder: (context) {
-                            final matches = categories.where((c) =>
-                                c.id == topCategory.categoryId ||
-                                c.name.toLowerCase() ==
-                                    topCategory.categoryName.toLowerCase());
-                            final catModel =
-                                matches.isNotEmpty ? matches.first : null;
-                            final color =
-                                catModel?.color ?? context.tokens.cobalt;
-
-                            return Container(
-                              margin: EdgeInsets.only(bottom: 12),
-                              child: GlassCard(
-                                padding: EdgeInsets.all(16.0),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 36,
-                                      height: 36,
-                                      decoration: BoxDecoration(
-                                        color: context.tokens.soft(color, brightness: Theme.of(context).brightness),
-                                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: AppSvgIcons.getCategorySvg(
-                                        catModel?.iconKey,
-                                        topCategory.categoryName,
-                                        color: color,
-                                        size: 18,
-                                      ),
-                                    ),
-                                    SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Top category',
-                                            style: AppText.bodySmall.copyWith(color: context.tokens.inkMuted),
-                                          ),
-                                          SizedBox(height: 2),
-                                          RichText(
-                                            text: TextSpan(
-                                              style: AppText.body.copyWith(color: context.textPrimary),
-                                              children: [
-                                                TextSpan(
-                                                  text:
-                                                      "${topCategory.categoryName} ",
-                                                  style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold),
-                                                ),
-                                                const TextSpan(
-                                                    text:
-                                                        "was your largest category this month: "),
-                                                TextSpan(
-                                                  text:
-                                                      "LKR ${formatAmount(topCategory.totalSpent)}",
-                                                  style: TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color: context.tokens.amber),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-
-                      // 3. Monthly Comparison Card
-                      GlassCard(
-                        padding: EdgeInsets.all(16.0),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: context.tokens.soft(totalExpenses >= prevExpenses ? context.tokens.coral : context.tokens.emerald, brightness: Theme.of(context).brightness),
-                                borderRadius: BorderRadius.circular(AppRadius.sm),
-                              ),
-                              alignment: Alignment.center,
-                              child: Icon(
-                                totalExpenses >= prevExpenses
-                                    ? Icons.trending_up_rounded
-                                    : Icons.trending_down_rounded,
-                                color: totalExpenses >= prevExpenses
-                                    ? context.tokens.coral
-                                    : context.tokens.emerald,
-                                size: 20,
-                              ),
-                            ),
-                            SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Monthly comparison',
-                                    style: AppText.bodySmall.copyWith(color: context.tokens.inkMuted),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Builder(
-                                    builder: (context) {
-                                      if (prevExpenses <= 0) {
-                                        return Text(
-                                          "You spent LKR ${formatAmount(totalExpenses)} this month.",
-                                          style: AppText.body.copyWith(color: context.textPrimary),
-                                        );
-                                      }
-                                      final diff = totalExpenses - prevExpenses;
-                                      return RichText(
-                                        text: TextSpan(
-                                          style: AppText.body.copyWith(color: context.textPrimary),
-                                          children: [
-                                            const TextSpan(text: "You spent "),
-                                            TextSpan(
-                                              text:
-                                                  "LKR ${formatAmount(diff.abs())} ",
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color: diff >= 0
-                                                    ? context.tokens.coral
-                                                    : context.tokens.emerald,
-                                              ),
-                                            ),
-                                            TextSpan(
-                                                text: diff >= 0
-                                                    ? "more than last month."
-                                                    : "less than last month."),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: 20),
-
-                      // 4. Category Breakdown Section
                       GlassCard(
                         padding: EdgeInsets.all(20.0),
                         child: Column(
@@ -617,7 +388,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                               style: AppText.title2.copyWith(color: context.textPrimary),
                             ),
                             SizedBox(height: 24),
-                            if (totalExpenses > 0) ...[
+                            if (totalExpenses > 0 && sections.isNotEmpty) ...[
                               // Donut Chart inside Stack
                               Stack(
                                 alignment: Alignment.center,
@@ -852,20 +623,18 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                       ),
                       SizedBox(height: 20),
 
-                      // 6. Advisory Tips Section
+                      if (highlights.isNotEmpty)
                       GlassCard(
                         padding: EdgeInsets.all(20.0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'Tips for this month',
+                              'This month in numbers',
                               style: AppText.title2.copyWith(color: context.textPrimary),
                             ),
                             SizedBox(height: 16),
-                            ..._generateAdvisoryTips(
-                                    totalExpenses, prevExpenses, expenseBudgets)
-                                .map(
+                            ...highlights.map(
                               (tip) => Padding(
                                 padding: EdgeInsets.only(bottom: 12.0),
                                 child: Row(

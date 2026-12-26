@@ -76,6 +76,8 @@ jobs:
           test/network_snapshot_test.dart test/transaction_model_cache_test.dart
           test/online_only_actions_test.dart test/online_only_writes_test.dart
           test/transaction_edit_delete_test.dart
+          test/design_foundations_test.dart test/animated_nav_bar_test.dart
+          test/spending_hero_test.dart test/lifetime_journey_view_test.dart
 
       - name: Inject google-services.json from Secret
         env:
@@ -99,3 +101,30 @@ jobs:
           name: aureli-beta-release-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+
+  preview-mobile:
+    name: Review light and dark layouts
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.5'
+          channel: stable
+          cache: true
+      - name: Render Flutter screens with demo data
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter test --no-pub --reporter expanded --dart-define=SCREENSHOTS=true test/visual/screens_visual_test.dart
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aureli-ui-preview
+          path: mobile/build/screens/*.png
+          if-no-files-found: error
+          retention-days: 7

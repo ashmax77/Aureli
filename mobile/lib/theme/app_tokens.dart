@@ -20,10 +20,10 @@ abstract final class AppRadius {
   static const double sm = 8;
 
   /// Cards, panels, buttons.
-  static const double md = 14;
+  static const double md = 12;
 
   /// The hero card, sheets and dialogs.
-  static const double lg = 24;
+  static const double lg = 18;
 
   static const double pill = 999;
 }
@@ -38,9 +38,6 @@ class AureliTokens extends ThemeExtension<AureliTokens> {
     required this.panel,
     required this.hairline,
     required this.inputFill,
-    required this.glassFill,
-    required this.glassEdgeHigh,
-    required this.glassEdgeLow,
     required this.ink,
     required this.inkSecondary,
     required this.inkMuted,
@@ -65,10 +62,6 @@ class AureliTokens extends ThemeExtension<AureliTokens> {
   final Color hairline;
   final Color inputFill;
 
-  /// Translucent fill of glass surfaces, and the edge that fades from top to bottom.
-  final Color glassFill;
-  final Color glassEdgeHigh;
-  final Color glassEdgeLow;
 
   /// Text and icons. [inkMuted] meets 4.5:1 on [canvas] and [panel]; [inkFaint] is for
   /// disabled or decorative marks only.
@@ -99,52 +92,46 @@ class AureliTokens extends ThemeExtension<AureliTokens> {
   final Color shadow;
 
   static const AureliTokens light = AureliTokens(
-    canvas: Color(0xFFF5F7FA),
+    canvas: Color(0xFFF6F7F3),
     panel: Color(0xFFFFFFFF),
-    hairline: Color(0xFFE3E8EF),
-    inputFill: Color(0xFFF1F4F8),
-    glassFill: Color(0xB8FFFFFF),
-    glassEdgeHigh: Color(0xFFFFFFFF),
-    glassEdgeLow: Color(0x33CBD5E1),
-    ink: Color(0xFF0F1A2B),
-    inkSecondary: Color(0xFF4A5A70),
-    inkMuted: Color(0xFF5F6E84),
-    inkFaint: Color(0xFF94A3B8),
-    inkInverse: Color(0xFFF5F7FA),
-    brand: Color(0xFF0F7A60),
-    emerald: Color(0xFF0F7A60),
-    coral: Color(0xFFC8443A),
-    amber: Color(0xFF9A5F0E),
-    cobalt: Color(0xFF2F5FD0),
-    scrim: Color(0x660F1A2B),
-    shadow: Color(0x0A0F1A2B),
+    hairline: Color(0xFFDFE4DF),
+    inputFill: Color(0xFFECF0EB),
+    ink: Color(0xFF152421),
+    inkSecondary: Color(0xFF415652),
+    inkMuted: Color(0xFF5C6B67),
+    inkFaint: Color(0xFF94A39E),
+    inkInverse: Color(0xFFF6F7F3),
+    brand: Color(0xFF006A57),
+    emerald: Color(0xFF006A57),
+    coral: Color(0xFFB43630),
+    amber: Color(0xFF86520D),
+    cobalt: Color(0xFF2B5D85),
+    scrim: Color(0x66152421),
+    shadow: Color(0x08152421),
   );
 
   static const AureliTokens dark = AureliTokens(
-    canvas: Color(0xFF0E141F),
-    panel: Color(0xFF151C28),
-    hairline: Color(0x14FFFFFF),
-    inputFill: Color(0x0FFFFFFF),
-    glassFill: Color(0x0FFFFFFF),
-    glassEdgeHigh: Color(0x3DFFFFFF),
-    glassEdgeLow: Color(0x0FFFFFFF),
-    ink: Color(0xFFEAF0F7),
-    inkSecondary: Color(0xFF9AA7B8),
-    inkMuted: Color(0xFF7A889B),
-    inkFaint: Color(0xFF56637A),
-    inkInverse: Color(0xFF0F1A2B),
-    brand: Color(0xFF0F7A60),
-    emerald: Color(0xFF34C79F),
-    coral: Color(0xFFFF7A6E),
-    amber: Color(0xFFF2B04E),
-    cobalt: Color(0xFF7C9BFF),
+    canvas: Color(0xFF101819),
+    panel: Color(0xFF192425),
+    hairline: Color(0xFF2A3939),
+    inputFill: Color(0xFF223031),
+    ink: Color(0xFFF1F5EF),
+    inkSecondary: Color(0xFFB6C6C1),
+    inkMuted: Color(0xFF96A9A4),
+    inkFaint: Color(0xFF647A74),
+    inkInverse: Color(0xFF101819),
+    brand: Color(0xFF08725F),
+    emerald: Color(0xFF79DCB5),
+    coral: Color(0xFFFF9283),
+    amber: Color(0xFFF1BD72),
+    cobalt: Color(0xFF94BEDB),
     scrim: Color(0x99000000),
     shadow: Color(0x00000000),
   );
 
   /// Tinted background for a status chip or icon well, in the given accent.
   Color soft(Color accent, {Brightness brightness = Brightness.light}) =>
-      accent.withValues(alpha: brightness == Brightness.dark ? 0.18 : 0.12);
+      accent.withValues(alpha: brightness == Brightness.dark ? 0.13 : 0.09);
 
   @override
   AureliTokens copyWith({
@@ -152,9 +139,6 @@ class AureliTokens extends ThemeExtension<AureliTokens> {
     Color? panel,
     Color? hairline,
     Color? inputFill,
-    Color? glassFill,
-    Color? glassEdgeHigh,
-    Color? glassEdgeLow,
     Color? ink,
     Color? inkSecondary,
     Color? inkMuted,
@@ -173,9 +157,6 @@ class AureliTokens extends ThemeExtension<AureliTokens> {
       panel: panel ?? this.panel,
       hairline: hairline ?? this.hairline,
       inputFill: inputFill ?? this.inputFill,
-      glassFill: glassFill ?? this.glassFill,
-      glassEdgeHigh: glassEdgeHigh ?? this.glassEdgeHigh,
-      glassEdgeLow: glassEdgeLow ?? this.glassEdgeLow,
       ink: ink ?? this.ink,
       inkSecondary: inkSecondary ?? this.inkSecondary,
       inkMuted: inkMuted ?? this.inkMuted,
@@ -200,9 +181,6 @@ class AureliTokens extends ThemeExtension<AureliTokens> {
       panel: l(panel, other.panel),
       hairline: l(hairline, other.hairline),
       inputFill: l(inputFill, other.inputFill),
-      glassFill: l(glassFill, other.glassFill),
-      glassEdgeHigh: l(glassEdgeHigh, other.glassEdgeHigh),
-      glassEdgeLow: l(glassEdgeLow, other.glassEdgeLow),
       ink: l(ink, other.ink),
       inkSecondary: l(inkSecondary, other.inkSecondary),
       inkMuted: l(inkMuted, other.inkMuted),

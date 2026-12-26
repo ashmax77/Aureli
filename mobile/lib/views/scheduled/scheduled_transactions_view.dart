@@ -1,3 +1,4 @@
+import '../../widgets/month_heading.dart';
 import '../../theme/app_tokens.dart';
 import '../../widgets/status_pill.dart';
 import '../../theme/app_text.dart';
@@ -279,7 +280,13 @@ class _ScheduledTransactionsScreenState
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Scheduled payments'),
+        title: const Text('Scheduled payments', maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          AddAction(
+            tooltip: 'Schedule payment',
+            onPressed: () => _showAddScheduledSheet(context),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: context.tokens.emerald,
@@ -376,12 +383,6 @@ class _ScheduledTransactionsScreenState
                 ),
               ],
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        shape: const StadiumBorder(),
-        onPressed: () => _showAddScheduledSheet(context),
-        icon: const Icon(Icons.add_rounded, size: 20),
-        label: const Text('Schedule payment'),
-      ),
     );
   }
 }

@@ -1,5 +1,4 @@
-import '../../theme/app_tokens.dart';
-import '../../widgets/status_pill.dart';
+import '../../widgets/status_pill.dart' show InlineNotice;
 import 'package:aureli/theme/app_colors.dart';
 import 'package:aureli/theme/app_text.dart';
 import 'package:flutter/material.dart';
@@ -30,15 +29,17 @@ class UserProfileAvatarIcon extends StatelessWidget {
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
 
     return Padding(
-      padding: EdgeInsets.only(right: 16.0),
-      child: GestureDetector(
-        onTap: () {
+      padding: const EdgeInsetsDirectional.only(end: 4),
+      child: IconButton(
+        tooltip: 'Profile',
+        padding: const EdgeInsets.all(6),
+        onPressed: () {
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const ProfileView()),
           );
         },
-        child: Stack(
+        icon: Stack(
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
@@ -46,19 +47,19 @@ class UserProfileAvatarIcon extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                    color: context.tokens.emerald.withValues(alpha: 0.6),
+                    color: context.tokens.hairline,
                     width: 1.5),
               ),
               child: CircleAvatar(
                 radius: 17,
-                backgroundColor: context.tokens.brand,
+                backgroundColor: context.tokens.inputFill,
                 backgroundImage: (photoUrl != null && photoUrl.isNotEmpty)
                     ? NetworkImage(photoUrl)
                     : null,
                 child: (photoUrl == null || photoUrl.isEmpty)
                     ? Text(
                         initial,
-                        style: AppText.title2.copyWith(fontSize: 13, color: Colors.white),
+                        style: AppText.title2.copyWith(fontSize: 14, color: context.tokens.emerald),
                       )
                     : null,
               ),
@@ -144,9 +145,7 @@ class _ProfileViewState extends State<ProfileView> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(
-          "Aureli",
-        ),
+        title: const Text("Profile"),
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -160,50 +159,27 @@ class _ProfileViewState extends State<ProfileView> {
           children: [
             SizedBox(height: 10),
 
-            // 1. User Profile Picture & Info
-            Center(
-              child: Column(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: context.tokens.emerald.withValues(alpha: 0.5),
-                          width: 3),
-                      boxShadow: [
-                        BoxShadow(
-                          color: context.tokens.emerald.withValues(alpha: 0.2),
-                          blurRadius: 16,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: CircleAvatar(
-                      radius: 46,
-                      backgroundColor: context.tokens.brand,
-                      backgroundImage: (photoUrl != null && photoUrl.isNotEmpty)
-                          ? NetworkImage(photoUrl)
-                          : null,
-                      child: (photoUrl == null || photoUrl.isEmpty)
-                          ? Text(
-                              initial,
-                              style: AppText.hero.copyWith(color: Colors.white),
-                            )
-                          : null,
-                    ),
-                  ),
-                  SizedBox(height: 16),
-                  Text(
-                    displayName,
-                    style: AppText.title1.copyWith(color: primaryTextColor),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    email,
-                    style: AppText.bodySmall.copyWith(color: secondaryTextColor),
-                  ),
-                ],
-              ),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: context.tokens.inputFill,
+                  backgroundImage: (photoUrl != null && photoUrl.isNotEmpty)
+                      ? NetworkImage(photoUrl) : null,
+                  child: (photoUrl == null || photoUrl.isEmpty)
+                      ? Text(initial, style: AppText.title1.copyWith(color: context.tokens.emerald))
+                      : null,
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(displayName, style: AppText.title1.copyWith(color: primaryTextColor)),
+                    const SizedBox(height: 4),
+                    Text(email, style: AppText.bodySmall.copyWith(color: secondaryTextColor)),
+                  ],
+                )),
+              ],
             ),
             SizedBox(height: 32),
 
@@ -217,8 +193,6 @@ class _ProfileViewState extends State<ProfileView> {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.account_balance_rounded,
-                    iconColor: context.tokens.cobalt,
-                    iconBg: context.tokens.soft(context.tokens.cobalt, brightness: Theme.of(context).brightness),
                     title: "Linked accounts",
                     onTap: () {
                       _showComingSoonDialog(context, "Linked accounts",
@@ -231,8 +205,6 @@ class _ProfileViewState extends State<ProfileView> {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.security_rounded,
-                    iconColor: context.tokens.cobalt,
-                    iconBg: context.tokens.soft(context.tokens.cobalt, brightness: Theme.of(context).brightness),
                     title: "Security & privacy",
                     onTap: () {
                       _showSecurityDialog(context);
@@ -253,8 +225,6 @@ class _ProfileViewState extends State<ProfileView> {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.payments_rounded,
-                    iconColor: context.tokens.emerald,
-                    iconBg: context.tokens.soft(context.tokens.emerald, brightness: Theme.of(context).brightness),
                     title: "Base currency",
                     trailingText: "LKR",
                     onTap: () {
@@ -268,8 +238,6 @@ class _ProfileViewState extends State<ProfileView> {
                     context: context,
                     icon: _themeIcon(
                         themeProvider.themeMode, Theme.of(context).brightness),
-                    iconColor: const Color(0xFF8B5CF6),
-                    iconBg: const Color(0xFF8B5CF6).withValues(alpha: 0.2),
                     title: "App theme",
                     trailingText: _themeLabel(themeProvider.themeMode),
                     onTap: () {
@@ -282,8 +250,6 @@ class _ProfileViewState extends State<ProfileView> {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.notifications_rounded,
-                    iconColor: context.tokens.amber,
-                    iconBg: context.tokens.soft(context.tokens.amber, brightness: Theme.of(context).brightness),
                     title: "Notifications",
                     badgeCount: notifProvider.unreadCount,
                     onTap: () {
@@ -315,9 +281,7 @@ class _ProfileViewState extends State<ProfileView> {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.school_rounded,
-                    iconColor: context.tokens.emerald,
-                    iconBg: context.tokens.soft(context.tokens.emerald, brightness: Theme.of(context).brightness),
-                    title: "App guided tour & workflows",
+                    title: "App tour",
                     onTap: () {
                       AppTutorialGuide.show(context, isManualTrigger: true);
                     },
@@ -328,8 +292,6 @@ class _ProfileViewState extends State<ProfileView> {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.help_outline_rounded,
-                    iconColor: context.tokens.cobalt,
-                    iconBg: context.tokens.soft(context.tokens.cobalt, brightness: Theme.of(context).brightness),
                     title: "Help & support",
                     onTap: () {
                       _showHelpDialog(context);
@@ -341,8 +303,6 @@ class _ProfileViewState extends State<ProfileView> {
                   _buildMenuItem(
                     context: context,
                     icon: Icons.info_outline_rounded,
-                    iconColor: context.tokens.cobalt,
-                    iconBg: context.tokens.soft(context.tokens.cobalt, brightness: Theme.of(context).brightness),
                     title: "About Aureli",
                     onTap: () {
                       _showAboutDialog(context);
@@ -400,8 +360,6 @@ class _ProfileViewState extends State<ProfileView> {
   Widget _buildMenuItem({
     required BuildContext context,
     required IconData icon,
-    required Color iconColor,
-    required Color iconBg,
     required String title,
     String? trailingText,
     int? badgeCount,
@@ -417,15 +375,7 @@ class _ProfileViewState extends State<ProfileView> {
         padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: Icon(icon, color: iconColor, size: 20),
-            ),
+            Icon(icon, color: context.iconSecondary, size: 21),
             SizedBox(width: 14),
             Expanded(
               child: Text(
@@ -449,7 +399,7 @@ class _ProfileViewState extends State<ProfileView> {
                 ),
                 child: Text(
                   "$badgeCount",
-                  style: AppText.caption.copyWith(fontWeight: FontWeight.bold, color: Colors.white),
+                  style: AppText.caption.copyWith(fontWeight: FontWeight.bold, color: context.isDark ? context.tokens.canvas : Colors.white),
                 ),
               ),
               SizedBox(width: 6),
@@ -464,7 +414,7 @@ class _ProfileViewState extends State<ProfileView> {
   }
 
   static String _themeLabel(ThemeMode mode) => switch (mode) {
-        ThemeMode.system => 'System',
+        ThemeMode.system => 'Match device',
         ThemeMode.light => 'Light',
         ThemeMode.dark => 'Dark',
       };
@@ -481,38 +431,45 @@ class _ProfileViewState extends State<ProfileView> {
   void _showThemeSelectionDialog(
       BuildContext context, ThemeProvider themeProvider) {
     const options = [
-      (ThemeMode.system, 'System', 'Match your phone\u2019s setting'),
-      (ThemeMode.light, 'Light', 'Bright, high-contrast surfaces'),
-      (ThemeMode.dark, 'Dark', 'Easy on the eyes at night'),
+      (ThemeMode.dark, 'Dark'),
+      (ThemeMode.light, 'Light'),
+      (ThemeMode.system, 'Match device'),
     ];
-
-    showDialog(
+    showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('App theme'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (mode, title, subtitle) in options)
-              ListTile(
-                key: ValueKey('theme-option-${mode.name}'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                leading: Icon(_themeIcon(mode, Theme.of(ctx).brightness),
-                    color: ctx.tokens.cobalt),
-                title: Text(title),
-                subtitle: Text(subtitle,
-                    style: AppText.bodySmall
-                        .copyWith(color: ctx.tokens.inkSecondary)),
-                trailing: themeProvider.themeMode == mode
-                    ? Icon(Icons.check_circle_rounded,
-                        color: ctx.tokens.emerald)
-                    : null,
-                onTap: () {
-                  themeProvider.setThemeMode(mode);
-                  Navigator.pop(ctx);
-                },
-              ),
-          ],
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: Container(
+                height: 4, width: 34,
+                decoration: BoxDecoration(color: ctx.divider, borderRadius: BorderRadius.circular(2)),
+              )),
+              const SizedBox(height: 20),
+              Text('App theme', style: AppText.title1.copyWith(color: ctx.textPrimary)),
+              const SizedBox(height: 10),
+              for (final (mode, title) in options)
+                ListTile(
+                  key: ValueKey('theme-option-${mode.name}'),
+                  selected: themeProvider.themeMode == mode,
+                  selectedColor: ctx.tokens.emerald,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 2),
+                  leading: Icon(mode == ThemeMode.system ? Icons.brightness_auto_outlined :
+                      _themeIcon(mode, Theme.of(ctx).brightness)),
+                  title: Text(title),
+                  trailing: themeProvider.themeMode == mode
+                      ? Icon(Icons.check_rounded, color: ctx.tokens.emerald) : null,
+                  onTap: () {
+                    themeProvider.setThemeMode(mode);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );
