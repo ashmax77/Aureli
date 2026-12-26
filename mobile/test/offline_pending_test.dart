@@ -207,6 +207,9 @@ void main() {
 
     expect(find.text('taxi home'), findsOneWidget);
     expect(find.text('Pending sync'), findsOneWidget);
+    // ChangeNotifierProvider.value leaves disposal to its caller.
+    await tester.pumpWidget(const SizedBox.shrink());
+    provider.dispose();
   });
 
   testWidgets('a rejected pending item reads "Sync failed"', (tester) async {
@@ -224,5 +227,8 @@ void main() {
 
     expect(find.text('Sync failed - will retry - hold to discard'), findsOneWidget);
     expect(find.text('Pending sync'), findsNothing);
+    // ChangeNotifierProvider.value leaves disposal to its caller.
+    await tester.pumpWidget(const SizedBox.shrink());
+    provider.dispose();
   });
 }

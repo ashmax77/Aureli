@@ -79,7 +79,7 @@ class _OfflineAwareShellState extends State<OfflineAwareShell>
           // The child is passed through the Selector unchanged so its state (tab
           // contents) survives the banner appearing and disappearing.
           child: Selector<TransactionProvider, bool>(
-            selector: (_, p) => p.isOffline || p.pendingCount > 0,
+            selector: (_, p) => p.isOffline || p.pendingCount > 0 || p.storageUnavailable,
             builder: (context, bannerShown, child) => MediaQuery.removePadding(
               context: context,
               removeTop: bannerShown,

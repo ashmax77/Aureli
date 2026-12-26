@@ -10,6 +10,17 @@ class SecureStorageService {
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
   );
 
+  // Unlike replaceable snapshots, queued transactions may be the only copy.
+  // Let their callers distinguish an empty store from a keystore error.
+  static Future<String?> readRequired(String key) => _storage.read(key: key);
+
+  static Future<void> writeVerified(String key, String value) async {
+    await _storage.write(key: key, value: value);
+    if (await readRequired(key) != value) {
+      throw StateError('Could not verify the local write');
+    }
+  }
+
   /// Write a value to encrypted storage.
   static Future<void> write(String key, String value) async {
     try {

@@ -22,7 +22,10 @@ class OfflineStatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<TransactionProvider>();
     final pending = provider.pendingCount;
-    if (!provider.isOffline && pending == 0) return const SizedBox.shrink();
+    final storageError = provider.storageUnavailable;
+    if (!provider.isOffline && pending == 0 && !storageError) {
+      return const SizedBox.shrink();
+    }
 
     final pendingText =
         pending == 1 ? '1 transaction waiting to sync' : '$pending transactions waiting to sync';
@@ -30,7 +33,9 @@ class OfflineStatusBanner extends StatelessWidget {
     final savedData = updatedAt == null
         ? "You're offline - showing saved data"
         : "You're offline - showing saved data from ${describeDataAge(updatedAt)}";
-    final message = provider.isOffline
+    final message = storageError
+        ? 'Offline storage unavailable. Check device storage and retry.'
+        : provider.isOffline
         ? (pending > 0 ? "$savedData. $pendingText" : savedData)
         : pendingText;
     final color = provider.isOffline ? const Color(0xFF8A5A12) : const Color(0xFF30456B);
@@ -60,7 +65,7 @@ class OfflineStatusBanner extends StatelessWidget {
                   ),
                 ),
               ),
-              if (pending > 0)
+              if (pending > 0 || storageError)
                 TextButton(
                   onPressed: provider.syncNow,
                   style: TextButton.styleFrom(
